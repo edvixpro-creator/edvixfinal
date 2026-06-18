@@ -453,13 +453,14 @@ function UsersTab({ t, lang, toast }: any) {
         method: "POST",
         body: JSON.stringify({ email: addEmail.trim(), role: addRole }),
       });
-      const data = await res.json();
+      let data: any = {};
+      try { data = await res.json(); } catch (_) {}
       if (res.ok) {
-        setUsers((prev) => [data, ...prev]);
+        await load();
         setAddEmail(""); setAddRole("teacher"); setAddOpen(false);
         toast({ title: "User added", description: `${addEmail} added as ${addRole}. They can now sign in.` });
       } else {
-        toast({ title: data.error || "Failed", variant: "destructive" });
+        toast({ title: "Error", description: data.error || "Could not add user.", variant: "destructive" });
       }
     } finally {
       setAdding(false);
