@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "L0QG1G70ELUxPYZ7H16Mu"
+uri = "file://schoolsphere-github.zip"
+type = "unspecified"
+title = "SchoolSphere — GitHub Upload"
+
+[[outputs]]
+id = "lR8ScG01xBEo48xMuluNZ"
+uri = "file://edvixpro-github.tar.gz"
+type = "unspecified"
+title = "EdvixPro — GitHub Upload Archive"
