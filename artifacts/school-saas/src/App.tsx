@@ -52,6 +52,7 @@ import FeeHeadsPage from "@/pages/school/fees/fee-heads";
 import FeeStructuresPage from "@/pages/school/fees/structures";
 import FeePlansPage from "@/pages/school/fees/plans";
 import StudentFeeProfilesPage from "@/pages/school/fees/student-profiles";
+import FeeFeeLedgerPage from "@/pages/school/fees/fee-ledger";
 import FeeGenerationPage from "@/pages/school/fees/generate";
 import ChallanPage from "@/pages/school/fees/challan";
 import ChallanSettingsPage from "@/pages/school/fees/challan-settings";
@@ -663,6 +664,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/fees/structures" component={() => <Layout><FeeStructuresPage /></Layout>} />
             <Route path="/fees/plans" component={() => <Layout><FeePlansPage /></Layout>} />
             <Route path="/fees/student-profiles" component={() => <Layout><StudentFeeProfilesPage /></Layout>} />
+            <Route path="/fees/fee-ledger" component={() => <Layout><FeeFeeLedgerPage /></Layout>} />
+            <Route path="/fees/fee-ledger/:studentId" component={({ params }: { params: { studentId: string } }) => <Layout><StudentFeeLedger studentId={params.studentId} /></Layout>} />
             <Route path="/fees/generate" component={() => <Layout><FeeGenerationPage /></Layout>} />
             <Route path="/fees/challan" component={() => <Layout><ChallanPage /></Layout>} />
             <Route path="/fees/challan-settings" component={() => <Layout><ChallanSettingsPage /></Layout>} />

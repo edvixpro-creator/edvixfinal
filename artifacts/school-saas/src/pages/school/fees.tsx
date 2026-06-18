@@ -79,7 +79,7 @@ const MODULES = [
     items: [
       { title: "Collection Reports",  href: "/fees/collection-reports", icon: BarChart2,    color: "bg-blue-50 text-blue-700 border border-blue-200" },
       { title: "Outstanding Reports", href: "/fees/outstanding",       icon: TrendingDown,   color: "bg-red-50 text-red-700 border border-red-200" },
-      { title: "Student Fee Profiles",href: "/fees/student-profiles",  icon: User,           color: "bg-indigo-50 text-indigo-700 border border-indigo-200" },
+      { title: "Student Fee Ledger",  href: "/fees/fee-ledger",         icon: User,           color: "bg-indigo-50 text-indigo-700 border border-indigo-200" },
       { title: "Audit Logs",          href: "/fees/audit",             icon: ClipboardList,  color: "bg-slate-50 text-slate-700 border border-slate-200" },
     ],
   },

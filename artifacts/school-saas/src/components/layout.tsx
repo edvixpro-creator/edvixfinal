@@ -693,7 +693,7 @@ function AppSidebar({ me, location }: { me: any; location: string }) {
           { title: "Fee Heads", url: "/fees/fee-heads", icon: Package },
           { title: "Fee Structure Setup", url: "/fees/structures", icon: Settings },
           { title: "Class-wise Fee Plans", url: "/fees/plans", icon: BookOpen },
-          { title: "Student Fee Profiles", url: "/fees/student-profiles", icon: User },
+          { title: "Student Fee Ledger", url: "/fees/fee-ledger", icon: User },
           { title: "Fee Generation", url: "/fees/generate", icon: Zap },
           { title: "Challan Management", url: "/fees/challan", icon: FileText },
           { title: "Challan Settings", url: "/fees/challan-settings", icon: Printer },
