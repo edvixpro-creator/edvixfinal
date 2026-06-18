@@ -92,6 +92,8 @@ export const staffTable = pgTable("staff", {
   joinedAt: timestamp("joined_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  loginUsername: text("login_username"),
+  loginPassword: text("login_password"),
 });
 
 export const guardiansTable = pgTable("guardians", {
