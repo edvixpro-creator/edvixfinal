@@ -27,7 +27,11 @@ export default function FrontDeskDashboard({ onNavigate }: { onNavigate: (s: str
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/front-desk/stats").then(r => r.json()).then(setStats).catch(console.error).finally(() => setLoading(false));
+    fetch("/api/front-desk/stats")
+      .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
+      .then(setStats)
+      .catch(console.error)
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) return <div style={{ padding: 40, textAlign: "center", color: "#9ca3af" }}>Loading dashboard…</div>;
