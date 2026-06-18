@@ -372,6 +372,14 @@ export default function UserManagementPage() {
 }
 
 // ─── Users Tab ────────────────────────────────────────────────────────────────
+const ROLES_FOR_ADD = [
+  { value: "school_admin", label: "School Admin" },
+  { value: "teacher",      label: "Teacher" },
+  { value: "staff",        label: "Staff" },
+  { value: "parent",       label: "Parent" },
+  { value: "student",      label: "Student" },
+];
+
 function UsersTab({ t, lang, toast }: any) {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -380,6 +388,12 @@ function UsersTab({ t, lang, toast }: any) {
   const [editRole, setEditRole] = useState("");
   const [editStatus, setEditStatus] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // Add user dialog
+  const [addOpen, setAddOpen] = useState(false);
+  const [addEmail, setAddEmail] = useState("");
+  const [addRole, setAddRole] = useState("teacher");
+  const [adding, setAdding] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -431,127 +445,247 @@ function UsersTab({ t, lang, toast }: any) {
     }
   };
 
+  const handleAdd = async () => {
+    if (!addEmail.trim()) return;
+    setAdding(true);
+    try {
+      const res = await apiFetch("/api/user-management/users", {
+        method: "POST",
+        body: JSON.stringify({ email: addEmail.trim(), role: addRole }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setUsers((prev) => [data, ...prev]);
+        setAddEmail(""); setAddRole("teacher"); setAddOpen(false);
+        toast({ title: "User added", description: `${addEmail} added as ${addRole}. They can now sign in.` });
+      } else {
+        toast({ title: data.error || "Failed", variant: "destructive" });
+      }
+    } finally {
+      setAdding(false);
+    }
+  };
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <Input
-            className="pl-9 w-72"
-            placeholder={t.searchPlaceholder}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+    <>
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              className="pl-9 w-72"
+              placeholder={t.searchPlaceholder}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setAddOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
+            >
+              <Plus className="w-4 h-4" /> Add User
+            </button>
+            <button onClick={load} className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
+              <RefreshCw className={`w-4 h-4 text-slate-500 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          </div>
         </div>
-        <button onClick={load} className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
-          <RefreshCw className={`w-4 h-4 text-slate-500 ${loading ? "animate-spin" : ""}`} />
-        </button>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gradient-to-r from-slate-700 to-slate-800 text-white">
+                <th className="px-4 py-3 text-left font-semibold">#</th>
+                <th className="px-4 py-3 text-left font-semibold">{t.name}</th>
+                <th className="px-4 py-3 text-left font-semibold">{t.email}</th>
+                <th className="px-4 py-3 text-left font-semibold">{t.role}</th>
+                <th className="px-4 py-3 text-left font-semibold">{t.status}</th>
+                <th className="px-4 py-3 text-left font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={6} className="text-center py-12 text-slate-400">Loading…</td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={6} className="text-center py-12 text-slate-400">{t.noUsers}</td></tr>
+              ) : (
+                filtered.map((u, i) => {
+                  const isPending = !u.clerkUserId;
+                  return (
+                    <tr key={u.id} className={`border-b border-slate-50 transition-colors ${isPending ? "bg-amber-50/40 hover:bg-amber-50/70" : "hover:bg-slate-50/70"}`}>
+                      <td className="px-4 py-3 text-slate-400">{i + 1}</td>
+                      <td className="px-4 py-3 font-medium text-slate-700">
+                        {u.firstName || u.lastName
+                          ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim()
+                          : <span className="text-slate-400 italic">Not signed up yet</span>}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{u.email}</td>
+                      <td className="px-4 py-3">
+                        {editingId === u.id ? (
+                          <select
+                            value={editRole}
+                            onChange={(e) => setEditRole(e.target.value)}
+                            className="border border-slate-300 rounded-md px-2 py-1 text-sm"
+                          >
+                            {["school_admin", "teacher", "parent", "student", "staff"].map((r) => (
+                              <option key={r} value={r}>{r.replace(/_/g, " ")}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <RoleBadge role={u.role} />
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {editingId === u.id ? (
+                          <select
+                            value={editStatus}
+                            onChange={(e) => setEditStatus(e.target.value)}
+                            className="border border-slate-300 rounded-md px-2 py-1 text-sm"
+                          >
+                            {["active", "inactive", "suspended"].map((s) => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </select>
+                        ) : isPending ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border bg-amber-100 text-amber-700 border-amber-200">
+                            Pending Sign-up
+                          </span>
+                        ) : (
+                          <StatusBadge status={u.status} lang={lang} />
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          {editingId === u.id ? (
+                            <>
+                              <button
+                                onClick={() => saveEdit(u.id)}
+                                disabled={saving}
+                                className="p-1.5 rounded-md bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition-colors"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setEditingId(null)}
+                                className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => { setEditingId(u.id); setEditRole(u.role); setEditStatus(u.status); }}
+                                className="p-1.5 rounded-md bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors"
+                                title={t.edit}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => removeUser(u.id, u.email)}
+                                className="p-1.5 rounded-md bg-red-100 text-red-700 hover:bg-red-200 transition-colors"
+                                title={t.removeUser}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="px-6 py-3 border-t border-slate-100 text-xs text-slate-400">
+          {filtered.length} of {users.length} users
+        </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-gradient-to-r from-slate-700 to-slate-800 text-white">
-              <th className="px-4 py-3 text-left font-semibold">#</th>
-              <th className="px-4 py-3 text-left font-semibold">{t.name}</th>
-              <th className="px-4 py-3 text-left font-semibold">{t.email}</th>
-              <th className="px-4 py-3 text-left font-semibold">{t.role}</th>
-              <th className="px-4 py-3 text-left font-semibold">{t.status}</th>
-              <th className="px-4 py-3 text-left font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={6} className="text-center py-12 text-slate-400">Loading…</td></tr>
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={6} className="text-center py-12 text-slate-400">{t.noUsers}</td></tr>
-            ) : (
-              filtered.map((u, i) => (
-                <tr key={u.id} className="border-b border-slate-50 hover:bg-slate-50/70 transition-colors">
-                  <td className="px-4 py-3 text-slate-400">{i + 1}</td>
-                  <td className="px-4 py-3 font-medium text-slate-700">
-                    {u.firstName || u.lastName
-                      ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim()
-                      : <span className="text-slate-400 italic">No name</span>}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{u.email}</td>
-                  <td className="px-4 py-3">
-                    {editingId === u.id ? (
-                      <select
-                        value={editRole}
-                        onChange={(e) => setEditRole(e.target.value)}
-                        className="border border-slate-300 rounded-md px-2 py-1 text-sm"
-                      >
-                        {["school_admin", "teacher", "parent", "student", "staff"].map((r) => (
-                          <option key={r} value={r}>{r.replace(/_/g, " ")}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <RoleBadge role={u.role} />
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {editingId === u.id ? (
-                      <select
-                        value={editStatus}
-                        onChange={(e) => setEditStatus(e.target.value)}
-                        className="border border-slate-300 rounded-md px-2 py-1 text-sm"
-                      >
-                        {["active", "inactive", "suspended"].map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <StatusBadge status={u.status} lang={lang} />
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
-                      {editingId === u.id ? (
-                        <>
-                          <button
-                            onClick={() => saveEdit(u.id)}
-                            disabled={saving}
-                            className="p-1.5 rounded-md bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition-colors"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setEditingId(null)}
-                            className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => { setEditingId(u.id); setEditRole(u.role); setEditStatus(u.status); }}
-                            className="p-1.5 rounded-md bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors"
-                            title={t.edit}
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => removeUser(u.id, u.email)}
-                            className="p-1.5 rounded-md bg-red-100 text-red-700 hover:bg-red-200 transition-colors"
-                            title={t.removeUser}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div className="px-6 py-3 border-t border-slate-100 text-xs text-slate-400">
-        {filtered.length} of {users.length} users
-      </div>
-    </div>
+
+      {/* ── Add User Dialog ── */}
+      {addOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setAddOpen(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            {/* Header */}
+            <div className="bg-gradient-to-r from-violet-600 to-indigo-600 px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                  <Plus className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-white font-semibold text-base">Add New User</h2>
+                  <p className="text-white/70 text-xs">They'll be able to sign in immediately</p>
+                </div>
+              </div>
+              <button onClick={() => setAddOpen(false)} className="text-white/70 hover:text-white transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">Email Address *</label>
+                <Input
+                  type="email"
+                  placeholder="e.g. teacher@school.com"
+                  value={addEmail}
+                  onChange={(e) => setAddEmail(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+                  autoFocus
+                  className="h-10"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">Role *</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {ROLES_FOR_ADD.map((r) => (
+                    <button
+                      key={r.value}
+                      onClick={() => setAddRole(r.value)}
+                      className={`px-3 py-2.5 rounded-xl text-sm font-medium border-2 transition-all ${
+                        addRole === r.value
+                          ? "border-violet-500 bg-violet-50 text-violet-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Info box */}
+              <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 text-xs text-blue-700 space-y-1">
+                <p className="font-semibold">How it works</p>
+                <p>The user can sign in straight away using the school URL. If they already have an account with this email, they're linked immediately. New users just need to sign up once.</p>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 pb-6 flex justify-end gap-3">
+              <button
+                onClick={() => setAddOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAdd}
+                disabled={adding || !addEmail.trim()}
+                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {adding ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                {adding ? "Adding…" : "Add User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

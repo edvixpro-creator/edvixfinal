@@ -149,6 +149,56 @@ router.put("/user-management/users/:membershipId", async (req, res) => {
   }
 });
 
+router.post("/user-management/users", async (req, res) => {
+  try {
+    const ctx = getCtx(req);
+    const schoolId = ctx.schoolId!;
+    const { email, role } = req.body;
+    if (!email || !role) return res.status(400).json({ error: "email and role are required" });
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Check for duplicate membership in this school
+    const existing = await db
+      .select({ id: membershipsTable.id })
+      .from(membershipsTable)
+      .where(and(eq(membershipsTable.schoolId, schoolId), eq(membershipsTable.email, normalizedEmail)));
+    if (existing.length > 0) return res.status(409).json({ error: "A user with this email already exists in this school" });
+
+    // If user already has an account, link them immediately
+    const [existingUser] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.email, normalizedEmail));
+
+    const [membership] = await db
+      .insert(membershipsTable)
+      .values({
+        schoolId,
+        email: normalizedEmail,
+        role,
+        status: "active",
+        userId: existingUser?.id ?? null,
+      })
+      .returning();
+
+    await logActivity(
+      schoolId,
+      ctx.user.id,
+      `${ctx.user.firstName ?? ""} ${ctx.user.lastName ?? ""}`.trim() || ctx.user.email,
+      ctx.user.email,
+      `Added new user (${role})`,
+      "User Management",
+      `Invited ${normalizedEmail} as ${role}`,
+      getIp(req),
+    );
+
+    res.status(201).json({ ...membership, firstName: existingUser ? null : null, lastName: null, clerkUserId: null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.delete("/user-management/users/:membershipId", async (req, res) => {
   try {
     const ctx = getCtx(req);
