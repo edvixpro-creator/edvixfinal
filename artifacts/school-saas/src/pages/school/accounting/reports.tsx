@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Printer, RefreshCw, Sparkles } from "lucide-react";
+import { Printer, RefreshCw, Sparkles, EyeOff, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const fmt = (n: number) =>
@@ -384,8 +384,28 @@ function GeneralLedger({ data }: { data: any }) {
 }
 
 function ProfitLoss({ data }: { data: any }) {
+  const [hideEmpty, setHideEmpty] = useState(true);
+
+  const incomeRows  = hideEmpty ? data.incomeAccounts.filter((a: any)  => a.balance > 0) : data.incomeAccounts;
+  const expenseRows = hideEmpty ? data.expenseAccounts.filter((a: any) => a.balance > 0) : data.expenseAccounts;
+
+  const hiddenIncome  = data.incomeAccounts.length  - incomeRows.length;
+  const hiddenExpense = data.expenseAccounts.length - expenseRows.length;
+
   return (
     <div className="space-y-4">
+      {/* Toggle */}
+      <div className="flex justify-end no-print">
+        <button
+          onClick={() => setHideEmpty((v) => !v)}
+          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-dashed transition-colors hover:bg-muted"
+        >
+          {hideEmpty
+            ? <><Eye size={12} /> Show zero accounts {hiddenIncome + hiddenExpense > 0 ? `(${hiddenIncome + hiddenExpense} hidden)` : ""}</>
+            : <><EyeOff size={12} /> Hide zero accounts</>}
+        </button>
+      </div>
+
       <Card className="border-green-200">
         <CardHeader className="pb-2 pt-4 px-4">
           <CardTitle className="text-sm text-green-700">Income · {data.from} to {data.to}</CardTitle>
@@ -398,10 +418,19 @@ function ProfitLoss({ data }: { data: any }) {
               <TableHead className="bg-green-700 text-white text-xs text-right">Amount (PKR)</TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {data.incomeAccounts.map((a: any) => (
-                <TableRow key={a.id}><TableCell className="text-sm">{a.code} – {a.name}</TableCell><TableCell className="text-xs text-muted-foreground">{a.subType || "—"}</TableCell><TableCell className="text-sm text-right font-semibold text-green-700">{fmt(Math.max(0, a.balance))}</TableCell></TableRow>
+              {incomeRows.length === 0 ? (
+                <TableRow><TableCell colSpan={3} className="text-center text-xs text-muted-foreground py-4">No income recorded in this period.</TableCell></TableRow>
+              ) : incomeRows.map((a: any) => (
+                <TableRow key={a.id}>
+                  <TableCell className="text-sm">{a.code} – {a.name}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{a.subType || "—"}</TableCell>
+                  <TableCell className="text-sm text-right font-semibold text-green-700">{fmt(Math.max(0, a.balance))}</TableCell>
+                </TableRow>
               ))}
-              <TableRow className="bg-green-50 font-bold"><TableCell colSpan={2} className="text-sm">Total Income</TableCell><TableCell className="text-sm text-right text-green-700">{fmt(data.totalIncome)}</TableCell></TableRow>
+              <TableRow className="bg-green-50 font-bold">
+                <TableCell colSpan={2} className="text-sm">Total Income</TableCell>
+                <TableCell className="text-sm text-right text-green-700">{fmt(data.totalIncome)}</TableCell>
+              </TableRow>
             </TableBody>
           </Table>
         </CardContent>
@@ -419,10 +448,19 @@ function ProfitLoss({ data }: { data: any }) {
               <TableHead className="bg-red-600 text-white text-xs text-right">Amount (PKR)</TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {data.expenseAccounts.map((a: any) => (
-                <TableRow key={a.id}><TableCell className="text-sm">{a.code} – {a.name}</TableCell><TableCell className="text-xs text-muted-foreground">{a.subType || "—"}</TableCell><TableCell className="text-sm text-right font-semibold text-red-600">{fmt(Math.max(0, a.balance))}</TableCell></TableRow>
+              {expenseRows.length === 0 ? (
+                <TableRow><TableCell colSpan={3} className="text-center text-xs text-muted-foreground py-4">No expenses recorded in this period.</TableCell></TableRow>
+              ) : expenseRows.map((a: any) => (
+                <TableRow key={a.id}>
+                  <TableCell className="text-sm">{a.code} – {a.name}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{a.subType || "—"}</TableCell>
+                  <TableCell className="text-sm text-right font-semibold text-red-600">{fmt(Math.max(0, a.balance))}</TableCell>
+                </TableRow>
               ))}
-              <TableRow className="bg-red-50 font-bold"><TableCell colSpan={2} className="text-sm">Total Expenses</TableCell><TableCell className="text-sm text-right text-red-600">{fmt(data.totalExpense)}</TableCell></TableRow>
+              <TableRow className="bg-red-50 font-bold">
+                <TableCell colSpan={2} className="text-sm">Total Expenses</TableCell>
+                <TableCell className="text-sm text-right text-red-600">{fmt(data.totalExpense)}</TableCell>
+              </TableRow>
             </TableBody>
           </Table>
         </CardContent>
