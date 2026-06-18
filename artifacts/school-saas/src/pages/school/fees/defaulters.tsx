@@ -32,6 +32,10 @@ const AGE_OPTIONS = [
   { value: "90", label: "90+ days" },
 ];
 
+function fmtRs(n: number) {
+  return "Rs\u00a0" + Math.round(n).toLocaleString("en-PK");
+}
+
 function daysColor(days: number) {
   if (days >= 90) return "bg-red-200 text-red-900";
   if (days >= 60) return "bg-red-100 text-red-800";
@@ -100,11 +104,11 @@ export default function DefaultersPage() {
         </div>
         <div className="border rounded-lg p-4 bg-card">
           <p className="text-xs text-muted-foreground">Total Outstanding</p>
-          <p className="text-2xl font-bold text-red-600">${totalOutstanding.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+          <p className="text-2xl font-bold text-red-600">{fmtRs(totalOutstanding)}</p>
         </div>
         <div className="border rounded-lg p-4 bg-card">
           <p className="text-xs text-muted-foreground">Total Fines Accrued</p>
-          <p className="text-2xl font-bold text-orange-600">${totalFines.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+          <p className="text-2xl font-bold text-orange-600">{fmtRs(totalFines)}</p>
         </div>
       </div>
 
@@ -162,10 +166,10 @@ export default function DefaultersPage() {
                     {d.admissionNo && <div className="text-xs text-muted-foreground">#{d.admissionNo}</div>}
                   </TableCell>
                   <TableCell>{d.className ?? "—"}</TableCell>
-                  <TableCell>${d.totalDue.toFixed(2)}</TableCell>
-                  <TableCell>${d.totalPaid.toFixed(2)}</TableCell>
-                  <TableCell className="font-bold text-red-600">${d.outstanding.toFixed(2)}</TableCell>
-                  <TableCell>{d.fineAmount > 0 ? <span className="text-orange-600">${d.fineAmount.toFixed(2)}</span> : "—"}</TableCell>
+                  <TableCell>{fmtRs(d.totalDue)}</TableCell>
+                  <TableCell>{fmtRs(d.totalPaid)}</TableCell>
+                  <TableCell className="font-bold text-red-600">{fmtRs(d.outstanding)}</TableCell>
+                  <TableCell>{d.fineAmount > 0 ? <span className="text-orange-600">{fmtRs(d.fineAmount)}</span> : "—"}</TableCell>
                   <TableCell>{d.invoiceCount}</TableCell>
                   <TableCell>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${daysColor(d.daysOverdue)}`}>
