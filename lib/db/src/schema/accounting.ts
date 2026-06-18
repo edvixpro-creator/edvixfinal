@@ -55,6 +55,8 @@ export const vouchersTable = pgTable("vouchers", {
   sourceModule: text("source_module"),
   sourceId: text("source_id"),
   postedAt: timestamp("posted_at", { withTimezone: true }),
+  createdBy: text("created_by"),
+  createdById: text("created_by_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

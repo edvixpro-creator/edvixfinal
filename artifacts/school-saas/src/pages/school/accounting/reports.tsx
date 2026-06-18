@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,8 +46,8 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
   const [asOfDate, setAsOfDate] = useState(new Date().toISOString().slice(0, 10));
   const [glAccountId, setGlAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
-  const [students, setStudents] = useState<any[]>([]);
-  const [plStudentId, setPlStudentId] = useState("all");
+  const [voucherUsers, setVoucherUsers] = useState<{ id: string; name: string }[]>([]);
+  const [plUserId, setPlUserId] = useState("all");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [aiSummary, setAiSummary] = useState("");
@@ -74,12 +74,12 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
     try { const res = await fetch("/api/accounts"); setAccounts(await res.json()); } catch {}
   }
 
-  async function loadStudents() {
-    if (students.length > 0) return;
+  async function loadVoucherUsers() {
+    if (voucherUsers.length > 0) return;
     try {
-      const res = await fetch("/api/students");
+      const res = await fetch("/api/accounting/voucher-users");
       const list = await res.json();
-      setStudents(Array.isArray(list) ? list : []);
+      setVoucherUsers(Array.isArray(list) ? list : []);
     } catch {}
   }
 
@@ -96,7 +96,7 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
       else if (tab === "profit-loss") {
         url = "/api/accounting/profit-loss";
         p.set("from", fromDate); p.set("to", toDate);
-        if (plStudentId && plStudentId !== "all") p.set("studentId", plStudentId);
+        if (plUserId && plUserId !== "all") p.set("userId", plUserId);
       }
       else if (tab === "balance-sheet") { url = "/api/accounting/balance-sheet"; p.set("asOf", asOfDate); }
       else if (tab === "cash-flow") { url = "/api/accounting/cash-flow"; p.set("from", fromDate); p.set("to", toDate); }
@@ -212,14 +212,14 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
               )}
               {tab === "profit-loss" && (
                 <div className="space-y-1 flex-1 min-w-48">
-                  <Label className="text-xs">Student</Label>
-                  <Select value={plStudentId} onValueChange={setPlStudentId} onOpenChange={() => loadStudents()}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="All Students" /></SelectTrigger>
+                  <Label className="text-xs">User / Accountant</Label>
+                  <Select value={plUserId} onValueChange={setPlUserId} onOpenChange={() => loadVoucherUsers()}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="All Users" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Students</SelectItem>
-                      {students.map((s) => (
-                        <SelectItem key={s.id} value={s.id} className="text-xs">
-                          {s.firstName} {s.lastName}{s.admissionNo ? ` (${s.admissionNo})` : ""}
+                      <SelectItem value="all">All Users</SelectItem>
+                      {voucherUsers.map((u) => (
+                        <SelectItem key={u.id} value={u.id} className="text-xs">
+                          {u.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -441,7 +441,7 @@ function ProfitLoss({ data }: { data: any }) {
         <CardHeader className="pb-2 pt-4 px-4">
           <CardTitle className="text-sm text-green-700">
             Income · {data.from} to {data.to}
-            {data.studentName && <span className="ml-2 font-normal text-muted-foreground">— {data.studentName}</span>}
+            {data.userName && <span className="ml-2 font-normal text-muted-foreground">— {data.userName}</span>}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">

@@ -214,10 +214,12 @@ router.post("/vouchers", requireRole("school_admin"), async (req, res): Promise<
   const totalDebit = lines.reduce((s: number, l: any) => s + (Number(l.debit) || 0), 0);
   const totalCredit = lines.reduce((s: number, l: any) => s + (Number(l.credit) || 0), 0);
   const voucherNo = await nextVoucherNo(ctx.schoolId!, type);
+  const createdBy = `${ctx.user.firstName ?? ""} ${ctx.user.lastName ?? ""}`.trim() || ctx.user.email;
   const [voucher] = await db.insert(vouchersTable).values({
     schoolId: ctx.schoolId!, voucherNo, voucherDate, type,
     narration: narration || null, reference: reference || null,
     totalDebit, totalCredit, status: "draft",
+    createdBy, createdById: ctx.user.id,
   }).returning();
   await db.insert(voucherLinesTable).values(
     lines.map((l: any, i: number) => ({
@@ -365,39 +367,33 @@ router.get("/accounting/general-ledger", requireRole("school_admin"), async (req
   res.json({ account, openingBalance: account.openingBalance, entries, closingBalance: running, from, to });
 });
 
+// ── List distinct users who have created vouchers ──────────────────────────────
+router.get("/accounting/voucher-users", requireRole("school_admin"), async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const rows = await db
+    .selectDistinct({ createdById: vouchersTable.createdById, createdBy: vouchersTable.createdBy })
+    .from(vouchersTable)
+    .where(and(eq(vouchersTable.schoolId, ctx.schoolId!), eq(vouchersTable.status, "posted")));
+  const users = rows
+    .filter((r) => r.createdById && r.createdBy)
+    .map((r) => ({ id: r.createdById!, name: r.createdBy! }));
+  res.json(users);
+});
+
 router.get("/accounting/profit-loss", requireRole("school_admin"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
-  const { from, to, studentId } = req.query as Record<string, string>;
+  const { from, to, userId } = req.query as Record<string, string>;
 
   let voucherIds: string[] | undefined;
-  let studentName: string | undefined;
+  let userName: string | undefined;
 
-  if (studentId) {
-    // Resolve student name
-    const [stu] = await db.select({ firstName: studentsTable.firstName, lastName: studentsTable.lastName })
-      .from(studentsTable)
-      .where(and(eq(studentsTable.schoolId, ctx.schoolId!), eq(studentsTable.id, studentId)));
-    if (stu) studentName = `${stu.firstName} ${stu.lastName}`.trim();
-
-    // Find all invoices for this student
-    const invoices = await db.select({ id: feeInvoicesTable.id })
-      .from(feeInvoicesTable)
-      .where(and(eq(feeInvoicesTable.schoolId, ctx.schoolId!), eq(feeInvoicesTable.studentId, studentId)));
-    const invoiceIds = invoices.map((i) => i.id);
-
-    // Find vouchers posted from those invoices
-    if (invoiceIds.length > 0) {
-      const vs = await db.select({ id: vouchersTable.id })
-        .from(vouchersTable)
-        .where(and(
-          eq(vouchersTable.schoolId, ctx.schoolId!),
-          eq(vouchersTable.sourceModule, "fees"),
-          inArray(vouchersTable.sourceId, invoiceIds),
-        ));
-      voucherIds = vs.map((v) => v.id);
-    } else {
-      voucherIds = [];
-    }
+  if (userId) {
+    // Find all posted vouchers created by this user
+    const vs = await db.select({ id: vouchersTable.id, createdBy: vouchersTable.createdBy })
+      .from(vouchersTable)
+      .where(and(eq(vouchersTable.schoolId, ctx.schoolId!), eq(vouchersTable.createdById, userId)));
+    voucherIds = vs.map((v) => v.id);
+    userName = vs[0]?.createdBy ?? undefined;
   }
 
   const balances = await computeBalances(ctx.schoolId!, from, to, voucherIds);
@@ -405,7 +401,7 @@ router.get("/accounting/profit-loss", requireRole("school_admin"), async (req, r
   const expenseAccounts = balances.filter((a) => a.type === "EXPENSE");
   const totalIncome  = incomeAccounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
   const totalExpense = expenseAccounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
-  res.json({ incomeAccounts, expenseAccounts, totalIncome, totalExpense, netProfit: totalIncome - totalExpense, from, to, studentId, studentName });
+  res.json({ incomeAccounts, expenseAccounts, totalIncome, totalExpense, netProfit: totalIncome - totalExpense, from, to, userId, userName });
 });
 
 router.get("/accounting/balance-sheet", requireRole("school_admin"), async (req, res): Promise<void> => {
@@ -831,11 +827,12 @@ router.post("/accounting/quick-entry", requireRole("school_admin"), async (req, 
         { accountId: cashAccountId,   debit: 0, credit: amt, narration: description, sortOrder: 1 },
       ];
 
+  const createdBy2 = `${ctx.user.firstName ?? ""} ${ctx.user.lastName ?? ""}`.trim() || ctx.user.email;
   const [voucher] = await db.insert(vouchersTable).values({
     schoolId: ctx.schoolId!, voucherNo, voucherDate: today, type: voucherType,
     narration: description, reference: null,
     totalDebit: amt, totalCredit: amt, status: "posted",
-    postedAt: new Date(),
+    postedAt: new Date(), createdBy: createdBy2, createdById: ctx.user.id,
   }).returning();
 
   await db.insert(voucherLinesTable).values(
