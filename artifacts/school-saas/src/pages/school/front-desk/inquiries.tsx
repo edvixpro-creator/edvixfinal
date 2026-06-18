@@ -51,7 +51,9 @@ export default function InquiriesPage() {
     if (statusFilter) params.set("status", statusFilter);
     if (search) params.set("search", search);
     fetch(`/api/front-desk/inquiries?${params}`)
-      .then(r => r.json()).then(setInquiries).catch(console.error).finally(() => setLoading(false));
+      .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
+      .then(data => setInquiries(Array.isArray(data) ? data : []))
+      .catch(console.error).finally(() => setLoading(false));
   }
 
   useEffect(() => { load(); }, [statusFilter, search]);

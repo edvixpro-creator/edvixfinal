@@ -42,7 +42,9 @@ export default function VisitorsPage() {
     if (dateFilter) params.set("date", dateFilter);
     if (search) params.set("search", search);
     fetch(`/api/front-desk/visitors?${params}`)
-      .then(r => r.json()).then(setVisitors).catch(console.error).finally(() => setLoading(false));
+      .then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); })
+      .then(data => setVisitors(Array.isArray(data) ? data : []))
+      .catch(console.error).finally(() => setLoading(false));
   }
 
   useEffect(() => { load(); }, [dateFilter, search]);
