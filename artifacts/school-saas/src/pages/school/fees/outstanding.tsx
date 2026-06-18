@@ -14,6 +14,10 @@ import {
 } from "@/components/ui/table";
 import { AlertTriangle, Search, Download, TrendingDown } from "lucide-react";
 
+function fmtRs(n: number) {
+  return "Rs\u00a0" + Math.round(n).toLocaleString("en-PK");
+}
+
 export default function OutstandingPage() {
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("all");
@@ -75,7 +79,7 @@ export default function OutstandingPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-red-50 border border-red-200 rounded-xl p-4">
           <div className="text-xs text-red-700 font-medium uppercase tracking-wide">Total Outstanding</div>
-          <div className="text-xl font-bold text-red-800 mt-1">PKR {totalOutstanding.toLocaleString()}</div>
+          <div className="text-xl font-bold text-red-800 mt-1">{fmtRs(totalOutstanding)}</div>
         </div>
         <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
           <div className="text-xs text-gray-600 font-medium uppercase tracking-wide">Students</div>
@@ -154,11 +158,11 @@ export default function OutstandingPage() {
                   </TableCell>
                   <TableCell>{r.className || "—"}</TableCell>
                   <TableCell className="text-gray-500 text-sm">{r.phone || "—"}</TableCell>
-                  <TableCell className="text-right text-gray-600">PKR {r.totalDue.toLocaleString()}</TableCell>
-                  <TableCell className="text-right text-green-600">PKR {r.totalPaid.toLocaleString()}</TableCell>
+                  <TableCell className="text-right text-gray-600">{fmtRs(r.totalDue)}</TableCell>
+                  <TableCell className="text-right text-green-600">{fmtRs(r.totalPaid)}</TableCell>
                   <TableCell className="text-right">
                     <span className={`font-bold ${isUrgent ? "text-red-700" : isWarning ? "text-orange-600" : "text-gray-800"}`}>
-                      PKR {r.outstanding.toLocaleString()}
+                      {fmtRs(r.outstanding)}
                     </span>
                   </TableCell>
                   <TableCell className="text-center text-gray-500">{r.invoiceCount}</TableCell>
@@ -182,7 +186,7 @@ export default function OutstandingPage() {
       {filtered.length > 0 && (
         <div className="text-right text-sm text-gray-500">
           Showing {filtered.length} student{filtered.length !== 1 ? "s" : ""} •
-          <span className="font-semibold text-red-700 ml-1">PKR {totalOutstanding.toLocaleString()}</span> total outstanding
+          <span className="font-semibold text-red-700 ml-1">{fmtRs(totalOutstanding)}</span> total outstanding
         </div>
       )}
     </div>
