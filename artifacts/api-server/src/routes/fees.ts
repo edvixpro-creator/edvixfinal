@@ -691,7 +691,8 @@ router.get("/fee-invoices/defaulters", requireRole("school_admin"), async (req, 
   const today = new Date().toISOString().slice(0, 10);
   const conds = [
     eq(feeInvoicesTable.schoolId, ctx.schoolId!),
-    lt(feeInvoicesTable.dueDate, today),
+    ne(feeInvoicesTable.status, "paid"),
+    isNotNull(feeInvoicesTable.studentId),
   ];
   if (q.data.classId) conds.push(eq(studentsTable.classId, q.data.classId));
 
