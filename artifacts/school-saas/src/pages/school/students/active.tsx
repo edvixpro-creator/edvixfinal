@@ -400,6 +400,8 @@ export default function ActiveStudentsPage() {
   const [loginStudent, setLoginStudent] = useState<{ id: string; firstName: string; lastName: string; admissionNo: string } | null>(null);
 
   const [deleting, setDeleting] = useState(false);
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [bulkField, setBulkField] = useState("studentName");
@@ -585,6 +587,22 @@ export default function ActiveStudentsPage() {
     } finally {
       setDeleting(false);
     }
+  };
+
+  const handleBulkDelete = async () => {
+    setBulkDeleting(true);
+    const ids = Array.from(selected);
+    let failed = 0;
+    await Promise.allSettled(ids.map(async (id) => {
+      const res = await fetch(`/api/students/${id}`, { method: "DELETE" });
+      if (!res.ok) failed++;
+    }));
+    await queryClient.invalidateQueries({ queryKey: getListStudentsQueryKey({}) });
+    setBulkDeleting(false);
+    setBulkDeleteConfirm(false);
+    setSelected(new Set());
+    if (failed === 0) toast({ title: `${ids.length} student${ids.length !== 1 ? "s" : ""} deleted.` });
+    else toast({ title: `${ids.length - failed} deleted, ${failed} failed.`, variant: "destructive" });
   };
 
   const changeStatus = (student: Student, status: string, label: string) => {
@@ -1167,6 +1185,15 @@ export default function ActiveStudentsPage() {
           </Button>
           <Button
             size="sm"
+            variant="outline"
+            className="border-red-400 text-red-600 hover:bg-red-50 gap-1 h-7 text-xs"
+            onClick={() => setBulkDeleteConfirm(true)}
+          >
+            <Trash2 size={12} />
+            Delete Selected
+          </Button>
+          <Button
+            size="sm"
             variant="ghost"
             className="text-muted-foreground h-7 text-xs ml-auto gap-1"
             onClick={() => setSelected(new Set())}
@@ -1434,6 +1461,28 @@ export default function ActiveStudentsPage() {
               className="bg-red-600 hover:bg-red-700 text-white"
             >
               {deleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk delete confirmation */}
+      <AlertDialog open={bulkDeleteConfirm} onOpenChange={(open) => { if (!open) setBulkDeleteConfirm(false); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selected.size} Student{selected.size !== 1 ? "s" : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete all {selected.size} selected student{selected.size !== 1 ? "s" : ""} and their associated records. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={bulkDeleting}
+              onClick={handleBulkDelete}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {bulkDeleting ? "Deleting…" : `Delete ${selected.size} Student${selected.size !== 1 ? "s" : ""}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

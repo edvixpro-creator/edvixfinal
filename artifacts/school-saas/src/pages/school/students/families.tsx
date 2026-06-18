@@ -385,6 +385,8 @@ export default function FamilyListPage() {
   const [profileGuardian, setProfileGuardian] = useState<Guardian | null>(null);
   const [deleteGuardianId, setDeleteGuardianId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const { data: guardians, isLoading } = useListGuardians({
     query: { queryKey: getListGuardiansQueryKey() },
@@ -465,6 +467,22 @@ export default function FamilyListPage() {
     }
   };
 
+  const handleBulkDeleteGuardians = async () => {
+    setBulkDeleting(true);
+    const ids = Array.from(selected);
+    let failed = 0;
+    await Promise.allSettled(ids.map(async (id) => {
+      const res = await fetch(`/api/guardians/${id}`, { method: "DELETE" });
+      if (!res.ok) failed++;
+    }));
+    await queryClient.invalidateQueries({ queryKey: getListGuardiansQueryKey() });
+    setBulkDeleting(false);
+    setBulkDeleteConfirm(false);
+    setSelected(new Set());
+    if (failed === 0) toast({ title: `${ids.length} famil${ids.length !== 1 ? "ies" : "y"} removed.` });
+    else toast({ title: `${ids.length - failed} removed, ${failed} failed.`, variant: "destructive" });
+  };
+
   return (
     <div className="space-y-4">
       {/* Edit dialog */}
@@ -483,6 +501,29 @@ export default function FamilyListPage() {
           feeMap={studentFeeMap}
           onClose={() => setProfileGuardian(null)}
         />
+      )}
+
+      {/* Bulk action bar */}
+      {selected.size > 0 && (
+        <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2">
+          <span className="text-sm font-medium text-blue-800">
+            {selected.size} famil{selected.size !== 1 ? "ies" : "y"} selected
+          </span>
+          <button
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold border border-red-400 text-red-600 hover:bg-red-50 transition-colors"
+            onClick={() => setBulkDeleteConfirm(true)}
+          >
+            <Trash2 size={12} />
+            Delete Selected
+          </button>
+          <button
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 ml-auto transition-colors"
+            onClick={() => setSelected(new Set())}
+          >
+            <X size={12} />
+            Clear
+          </button>
+        </div>
       )}
 
       {/* Top action buttons */}
@@ -721,6 +762,28 @@ export default function FamilyListPage() {
               className="bg-red-600 hover:bg-red-700 text-white"
             >
               {deleting ? "Removing…" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk delete confirmation */}
+      <AlertDialog open={bulkDeleteConfirm} onOpenChange={(open) => { if (!open) setBulkDeleteConfirm(false); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {selected.size} Famil{selected.size !== 1 ? "ies" : "y"}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove all {selected.size} selected famil{selected.size !== 1 ? "ies" : "y"} and unlink them from their students. Students themselves will not be deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={bulkDeleting}
+              onClick={handleBulkDeleteGuardians}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {bulkDeleting ? "Removing…" : `Remove ${selected.size} Famil${selected.size !== 1 ? "ies" : "y"}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
