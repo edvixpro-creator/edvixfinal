@@ -46,6 +46,8 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
   const [asOfDate, setAsOfDate] = useState(new Date().toISOString().slice(0, 10));
   const [glAccountId, setGlAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [students, setStudents] = useState<any[]>([]);
+  const [plStudentId, setPlStudentId] = useState("all");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [aiSummary, setAiSummary] = useState("");
@@ -72,6 +74,15 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
     try { const res = await fetch("/api/accounts"); setAccounts(await res.json()); } catch {}
   }
 
+  async function loadStudents() {
+    if (students.length > 0) return;
+    try {
+      const res = await fetch("/api/students");
+      const list = await res.json();
+      setStudents(Array.isArray(list) ? list : []);
+    } catch {}
+  }
+
   async function run() {
     setLoading(true); setData(null); setAiSummary("");
     try {
@@ -82,7 +93,11 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
         if (!glAccountId) { toast({ title: "Select an account", variant: "destructive" }); setLoading(false); return; }
         url = "/api/accounting/general-ledger"; p.set("accountId", glAccountId); p.set("from", fromDate); p.set("to", toDate);
       }
-      else if (tab === "profit-loss") { url = "/api/accounting/profit-loss"; p.set("from", fromDate); p.set("to", toDate); }
+      else if (tab === "profit-loss") {
+        url = "/api/accounting/profit-loss";
+        p.set("from", fromDate); p.set("to", toDate);
+        if (plStudentId && plStudentId !== "all") p.set("studentId", plStudentId);
+      }
       else if (tab === "balance-sheet") { url = "/api/accounting/balance-sheet"; p.set("asOf", asOfDate); }
       else if (tab === "cash-flow") { url = "/api/accounting/cash-flow"; p.set("from", fromDate); p.set("to", toDate); }
       const res = await fetch(`${url}?${p}`);
@@ -191,6 +206,22 @@ export default function ReportsPage({ initialTab = "trial-balance" }: { initialT
                     <SelectContent>
                       <SelectItem value="none">— Select account —</SelectItem>
                       {accounts.map((a) => <SelectItem key={a.id} value={a.id} className="text-xs">{a.code} – {a.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              {tab === "profit-loss" && (
+                <div className="space-y-1 flex-1 min-w-48">
+                  <Label className="text-xs">Student</Label>
+                  <Select value={plStudentId} onValueChange={setPlStudentId} onOpenChange={() => loadStudents()}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="All Students" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Students</SelectItem>
+                      {students.map((s) => (
+                        <SelectItem key={s.id} value={s.id} className="text-xs">
+                          {s.firstName} {s.lastName}{s.admissionNo ? ` (${s.admissionNo})` : ""}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -408,7 +439,10 @@ function ProfitLoss({ data }: { data: any }) {
 
       <Card className="border-green-200">
         <CardHeader className="pb-2 pt-4 px-4">
-          <CardTitle className="text-sm text-green-700">Income · {data.from} to {data.to}</CardTitle>
+          <CardTitle className="text-sm text-green-700">
+            Income · {data.from} to {data.to}
+            {data.studentName && <span className="ml-2 font-normal text-muted-foreground">— {data.studentName}</span>}
+          </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <Table>

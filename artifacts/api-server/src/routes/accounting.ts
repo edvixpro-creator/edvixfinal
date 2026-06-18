@@ -7,6 +7,8 @@ import {
   voucherLinesTable,
   bankAccountsTable,
   budgetsTable,
+  feeInvoicesTable,
+  studentsTable,
 } from "@workspace/db";
 import { requireRole, getCtx } from "../lib/auth";
 
@@ -30,7 +32,7 @@ interface AcctBalance {
 }
 
 async function computeBalances(
-  schoolId: string, fromDate?: string, toDate?: string,
+  schoolId: string, fromDate?: string, toDate?: string, voucherIds?: string[],
 ): Promise<AcctBalance[]> {
   const accounts = await db.select().from(coaTable)
     .where(eq(coaTable.schoolId, schoolId))
@@ -42,6 +44,8 @@ async function computeBalances(
   ] as any;
   if (fromDate) (conds as any[]).push(gte(vouchersTable.voucherDate, fromDate));
   if (toDate) (conds as any[]).push(lte(vouchersTable.voucherDate, toDate));
+  if (voucherIds && voucherIds.length > 0) (conds as any[]).push(inArray(vouchersTable.id, voucherIds));
+  if (voucherIds && voucherIds.length === 0) return accounts.map((a) => ({ ...a, periodDebit: 0, periodCredit: 0, balance: a.normalBalance === "debit" ? a.openingBalance : a.openingBalance }));
 
   const vouchers = await db.select({ id: vouchersTable.id }).from(vouchersTable)
     .where(and(...(conds as any[])));
@@ -363,13 +367,45 @@ router.get("/accounting/general-ledger", requireRole("school_admin"), async (req
 
 router.get("/accounting/profit-loss", requireRole("school_admin"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
-  const { from, to } = req.query as Record<string, string>;
-  const balances = await computeBalances(ctx.schoolId!, from, to);
+  const { from, to, studentId } = req.query as Record<string, string>;
+
+  let voucherIds: string[] | undefined;
+  let studentName: string | undefined;
+
+  if (studentId) {
+    // Resolve student name
+    const [stu] = await db.select({ firstName: studentsTable.firstName, lastName: studentsTable.lastName })
+      .from(studentsTable)
+      .where(and(eq(studentsTable.schoolId, ctx.schoolId!), eq(studentsTable.id, studentId)));
+    if (stu) studentName = `${stu.firstName} ${stu.lastName}`.trim();
+
+    // Find all invoices for this student
+    const invoices = await db.select({ id: feeInvoicesTable.id })
+      .from(feeInvoicesTable)
+      .where(and(eq(feeInvoicesTable.schoolId, ctx.schoolId!), eq(feeInvoicesTable.studentId, studentId)));
+    const invoiceIds = invoices.map((i) => i.id);
+
+    // Find vouchers posted from those invoices
+    if (invoiceIds.length > 0) {
+      const vs = await db.select({ id: vouchersTable.id })
+        .from(vouchersTable)
+        .where(and(
+          eq(vouchersTable.schoolId, ctx.schoolId!),
+          eq(vouchersTable.sourceModule, "fees"),
+          inArray(vouchersTable.sourceId, invoiceIds),
+        ));
+      voucherIds = vs.map((v) => v.id);
+    } else {
+      voucherIds = [];
+    }
+  }
+
+  const balances = await computeBalances(ctx.schoolId!, from, to, voucherIds);
   const incomeAccounts  = balances.filter((a) => a.type === "INCOME");
   const expenseAccounts = balances.filter((a) => a.type === "EXPENSE");
   const totalIncome  = incomeAccounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
   const totalExpense = expenseAccounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
-  res.json({ incomeAccounts, expenseAccounts, totalIncome, totalExpense, netProfit: totalIncome - totalExpense, from, to });
+  res.json({ incomeAccounts, expenseAccounts, totalIncome, totalExpense, netProfit: totalIncome - totalExpense, from, to, studentId, studentName });
 });
 
 router.get("/accounting/balance-sheet", requireRole("school_admin"), async (req, res): Promise<void> => {
