@@ -72,7 +72,19 @@ export const billingBanksTable = pgTable("billing_banks", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const sessionsTable = pgTable("sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  schoolId: uuid("school_id").notNull(),
+  name: text("name").notNull(),
+  startDate: date("start_date", { mode: "string" }),
+  endDate: date("end_date", { mode: "string" }),
+  status: text("status").notNull().default("active"),
+  isCurrent: boolean("is_current").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Plan = typeof plansTable.$inferSelect;
 export type School = typeof schoolsTable.$inferSelect;
 export type SubscriptionInvoice = typeof subscriptionInvoicesTable.$inferSelect;
 export type BillingBank = typeof billingBanksTable.$inferSelect;
+export type Session = typeof sessionsTable.$inferSelect;
