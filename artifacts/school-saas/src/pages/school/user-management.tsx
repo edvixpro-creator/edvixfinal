@@ -372,7 +372,7 @@ export default function UserManagementPage() {
 }
 
 // ─── Users Tab ────────────────────────────────────────────────────────────────
-const ROLES_FOR_ADD = [
+const BUILTIN_ROLES = [
   { value: "school_admin", label: "School Admin" },
   { value: "teacher",      label: "Teacher" },
   { value: "staff",        label: "Staff" },
@@ -388,6 +388,13 @@ function UsersTab({ t, lang, toast }: any) {
   const [editRole, setEditRole] = useState("");
   const [editStatus, setEditStatus] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // Custom roles
+  const [customRoles, setCustomRoles] = useState<any[]>([]);
+  const allRoles = useMemo(() => [
+    ...BUILTIN_ROLES,
+    ...customRoles.map((r: any) => ({ value: r.name, label: r.name, custom: true, color: r.color })),
+  ], [customRoles]);
 
   // Add user dialog
   const [addOpen, setAddOpen] = useState(false);
@@ -405,7 +412,14 @@ function UsersTab({ t, lang, toast }: any) {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  const loadRoles = async () => {
+    try {
+      const res = await apiFetch("/api/user-management/roles");
+      if (res.ok) setCustomRoles(await res.json());
+    } catch (_) {}
+  };
+
+  useEffect(() => { load(); loadRoles(); }, []);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -528,9 +542,18 @@ function UsersTab({ t, lang, toast }: any) {
                             onChange={(e) => setEditRole(e.target.value)}
                             className="border border-slate-300 rounded-md px-2 py-1 text-sm"
                           >
-                            {["school_admin", "teacher", "parent", "student", "staff"].map((r) => (
-                              <option key={r} value={r}>{r.replace(/_/g, " ")}</option>
-                            ))}
+                            <optgroup label="Built-in">
+                              {BUILTIN_ROLES.map((r) => (
+                                <option key={r.value} value={r.value}>{r.label}</option>
+                              ))}
+                            </optgroup>
+                            {customRoles.length > 0 && (
+                              <optgroup label="Custom Roles">
+                                {customRoles.map((r: any) => (
+                                  <option key={r.id} value={r.name}>{r.name}</option>
+                                ))}
+                              </optgroup>
+                            )}
                           </select>
                         ) : (
                           <RoleBadge role={u.role} />
@@ -642,8 +665,11 @@ function UsersTab({ t, lang, toast }: any) {
 
               <div className="space-y-1.5">
                 <label className="text-sm font-medium text-slate-700">Role *</label>
+                {customRoles.length > 0 && (
+                  <p className="text-xs text-slate-400 -mt-0.5">Built-in roles</p>
+                )}
                 <div className="grid grid-cols-2 gap-2">
-                  {ROLES_FOR_ADD.map((r) => (
+                  {BUILTIN_ROLES.map((r) => (
                     <button
                       key={r.value}
                       onClick={() => setAddRole(r.value)}
@@ -657,6 +683,27 @@ function UsersTab({ t, lang, toast }: any) {
                     </button>
                   ))}
                 </div>
+                {customRoles.length > 0 && (
+                  <>
+                    <p className="text-xs text-slate-400 pt-1">Custom roles</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {customRoles.map((r: any) => (
+                        <button
+                          key={r.id}
+                          onClick={() => setAddRole(r.name)}
+                          style={addRole === r.name ? { borderColor: r.color, backgroundColor: r.color + "18", color: r.color } : {}}
+                          className={`px-3 py-2.5 rounded-xl text-sm font-medium border-2 transition-all ${
+                            addRole === r.name
+                              ? ""
+                              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                          }`}
+                        >
+                          {r.name}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Info box */}
