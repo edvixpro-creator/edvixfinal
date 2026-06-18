@@ -119,6 +119,7 @@ import StudentTimetablePage from "@/pages/student/timetable";
 import StudentAttendancePage from "@/pages/student/attendance";
 import StudentGradesPage from "@/pages/student/grades";
 import StudentFeesPage from "@/pages/student/fees";
+import StaffLoginPage from "@/pages/staff-login";
 
 const queryClient = new QueryClient();
 
@@ -328,12 +329,27 @@ function SignInPage() {
     <div className="min-h-[100dvh] bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-5xl flex flex-col lg:flex-row gap-8 items-start justify-center">
         <DemoPanel />
-        <div className="flex-1 flex justify-center">
+        <div className="flex-1 flex flex-col items-center gap-4">
           <SignIn
             routing="path"
             path={`${basePath}/sign-in`}
             signUpUrl={`${basePath}/sign-up`}
           />
+          <div className="w-full max-w-sm text-center">
+            <div className="flex items-center gap-3 my-1">
+              <div className="flex-1 h-px bg-slate-200" />
+              <span className="text-xs text-slate-400 font-medium">or</span>
+              <div className="flex-1 h-px bg-slate-200" />
+            </div>
+            <a
+              href={`${basePath}/staff-login`}
+              className="flex items-center justify-center gap-2 w-full mt-2 px-4 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50 text-indigo-700 text-sm font-semibold hover:bg-indigo-100 hover:border-indigo-300 transition-all"
+            >
+              <Users size={15} />
+              Teacher / Parent Login
+            </a>
+            <p className="text-[11px] text-slate-400 mt-2">Use your school-assigned username & password</p>
+          </div>
         </div>
       </div>
     </div>
@@ -575,6 +591,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/" component={HomeRedirect} />
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
+            <Route path="/staff-login" component={StaffLoginPage} />
             <Route path="/portal" component={PortalRouter} />
             
             <Route path="/schools" component={() => <Layout><SchoolsPage /></Layout>} />

@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { eq, and, isNull, sql } from "drizzle-orm";
 import { clerkClient, getAuth } from "@clerk/express";
+import jwt from "jsonwebtoken";
 import {
   db,
   usersTable,
@@ -11,6 +12,7 @@ import {
   guardiansTable,
   type User,
 } from "@workspace/db";
+import { JWT_SECRET, COOKIE_NAME } from "../routes/custom-auth";
 
 export interface AppCtx {
   user: User;
@@ -209,6 +211,35 @@ export async function requireAuth(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
+  // ── Custom cookie-based auth (teachers / parents without Clerk) ──────────
+  const customToken = (req as any).cookies?.[COOKIE_NAME];
+  if (customToken) {
+    try {
+      const payload = jwt.verify(customToken, JWT_SECRET) as any;
+      if (payload?.type === "custom" && payload.userId) {
+        const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.userId));
+        if (user) {
+          // Build a minimal ctx from JWT payload so we don't need extra DB calls
+          const ctx: AppCtx = {
+            user,
+            role: payload.role ?? "none",
+            schoolId: payload.schoolId ?? null,
+            membershipId: payload.membershipId ?? null,
+            staffId: payload.staffId ?? null,
+            studentId: payload.studentId ?? null,
+            guardianId: payload.guardianId ?? null,
+          };
+          (req as AuthedRequest).ctx = ctx;
+          next();
+          return;
+        }
+      }
+    } catch (_) {
+      // Invalid/expired token — fall through to Clerk check
+    }
+  }
+
+  // ── Clerk session ─────────────────────────────────────────────────────────
   const auth = getAuth(req);
   const clerkUserId = auth?.userId;
   if (!clerkUserId) {

@@ -26,6 +26,7 @@ import frontDeskRouter from "./front-desk";
 import staffAssessmentRouter from "./staff-assessment";
 import calendarRouter from "./calendar";
 import sessionsRouter from "./sessions";
+import customAuthRouter from "./custom-auth";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -35,6 +36,7 @@ router.use(meRouter);
 router.use(publicCircularsRouter);
 router.use(publicFeesRouter);
 router.use(publicAffiliatesRouter);
+router.use(customAuthRouter);
 
 router.use(storageRouter);
 router.use(requireAuth);

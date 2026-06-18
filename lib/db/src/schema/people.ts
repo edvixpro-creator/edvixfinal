@@ -107,6 +107,8 @@ export const guardiansTable = pgTable("guardians", {
   cnic: text("cnic"),
   address: text("address"),
   familyNumber: integer("family_number"),
+  loginUsername: text("login_username"),
+  loginPassword: text("login_password"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
