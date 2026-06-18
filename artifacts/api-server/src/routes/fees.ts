@@ -983,6 +983,30 @@ router.get("/fee-invoices", async (req, res): Promise<void> => {
   res.json(ListFeeInvoicesResponse.parse(rows.map((r) => serializeInvoiceRow(r))));
 });
 
+router.post("/fee-invoices/arrear", requireRole("school_admin"), async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { studentId, amount, description } = req.body as { studentId: string; amount: number; description?: string };
+  if (!studentId || !amount || Number(amount) <= 0) {
+    res.status(400).json({ error: "studentId and a positive amount are required" });
+    return;
+  }
+  const [invoice] = await db.insert(feeInvoicesTable).values({
+    schoolId: ctx.schoolId!,
+    studentId,
+    description: (description || "Previous Arrears").trim(),
+    amount: Number(amount),
+    status: "unpaid",
+  }).returning();
+  res.status(201).json({
+    id: invoice.id,
+    studentId: invoice.studentId,
+    amount: invoice.amount,
+    description: invoice.description,
+    status: invoice.status,
+    createdAt: invoice.createdAt,
+  });
+});
+
 router.delete("/fee-invoices/:invoiceId", requireRole("school_admin"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const { invoiceId } = req.params;

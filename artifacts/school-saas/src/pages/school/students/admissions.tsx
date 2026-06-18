@@ -150,6 +150,7 @@ const ADM_TEMPLATE_HEADERS = [
   "Father CNIC",
   "Father Mobile",
   "Status",
+  "Arrears",
 ];
 
 function autoColWidths(rows: (string | number)[][]): { wch: number }[] {
@@ -165,6 +166,7 @@ function downloadAdmissionTemplate() {
     "Ahmed", "Khan", "Male", "2010-05-15",
     "Class 1", "A", "01",
     "Muhammad Khan", "35202-1234567-1", "03001234567", "active",
+    "0",
   ];
 
   const rows = [headers, sampleRow];
@@ -1343,7 +1345,7 @@ export default function AdmissionRegisterPage() {
       const className = (row["Class Name *"] ?? row["Class Name"] ?? "").trim();
       const matchedClass = classes.find((c) => c.name.trim().toLowerCase() === className.toLowerCase());
       try {
-        await new Promise<void>((res, rej) =>
+        const student = await new Promise<{ id: string }>((res, rej) =>
           createStudent.mutate({
             data: {
               firstName,
@@ -1360,8 +1362,17 @@ export default function AdmissionRegisterPage() {
               status:         (row["Status"]?.trim() as any)                 || "active",
               photoUrl:       null,
             },
-          }, { onSuccess: () => res(), onError: () => rej() })
+          }, { onSuccess: (data) => res(data as any), onError: () => rej() })
         );
+        const arrears = parseFloat(row["Arrears"] ?? "0") || 0;
+        if (arrears > 0) {
+          await fetch("/api/fee-invoices/arrear", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ studentId: student.id, amount: arrears }),
+          });
+        }
         succeeded++;
       } catch { failed++; }
     }
