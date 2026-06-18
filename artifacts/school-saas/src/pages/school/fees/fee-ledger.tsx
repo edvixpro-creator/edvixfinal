@@ -5,8 +5,6 @@ import {
   useListFeeInvoices,
   useListClasses,
   getListStudentsQueryKey,
-  getListClassesQueryKey,
-  getListFeeInvoicesQueryKey,
 } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -43,13 +41,8 @@ export default function FeeFeeLedgerPage() {
     {},
     { query: { queryKey: getListStudentsQueryKey({}) } },
   );
-  const { data: allInvoices = [], isLoading: loadingInv } = useListFeeInvoices(
-    {},
-    { query: { queryKey: getListFeeInvoicesQueryKey() } },
-  );
-  const { data: classes = [] } = useListClasses(
-    { query: { queryKey: getListClassesQueryKey() } },
-  );
+  const { data: allInvoices = [], isLoading: loadingInv } = useListFeeInvoices({});
+  const { data: classes = [] } = useListClasses();
 
   const students = useMemo(
     () => (rawStudents as any[]).filter((s) => s.status === "active" || !s.status),
