@@ -929,6 +929,15 @@ router.post(
         .set({ amountPaid, status, ...(now ? { paidAt: now } : {}) })
         .where(eq(feeInvoicesTable.id, invoice.id));
       collected++;
+      const payMethodFamily = p.method ?? "cash";
+      await autoPostEntry({
+        schoolId: ctx.schoolId!,
+        entryType: "income",
+        amount: p.amount,
+        description: `Fee payment — invoice #${invoice.id.slice(-6).toUpperCase()} (${payMethodFamily})`,
+        voucherType: payMethodFamily === "bank" ? "BRV" : "CRV",
+        entryDate: new Date().toISOString().slice(0, 10),
+      });
     }
     res.json(CollectFamilyFeesResponse.parse({ collected }));
   },
@@ -1577,7 +1586,7 @@ router.get("/fee-reports/outstanding", requireRole("school_admin"), async (req, 
       studentLast: studentsTable.lastName,
       admissionNo: studentsTable.admissionNo,
       className: classesTable.name,
-      phone: studentsTable.phone,
+      phone: studentsTable.guardianPhone,
       amount: feeInvoicesTable.amount,
       amountPaid: feeInvoicesTable.amountPaid,
       fineAmount: feeInvoicesTable.fineAmount,
