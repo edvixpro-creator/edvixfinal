@@ -702,7 +702,7 @@ function AppSidebar({ me, location }: { me: any; location: string }) {
           { title: "Advance Fee Collection", url: "/fees/advance", icon: Wallet },
           { title: "Family-wise Fees", url: "/fees/family", icon: Users },
           { title: "Security Deposits", url: "/fees/security-deposits", icon: PiggyBank },
-          { title: "Concession & Scholarship", url: "/fees/concessions", icon: Tag },
+          { title: "Concessions", url: "/fees/concessions", icon: Tag },
           { title: "Fine Management", url: "/fees/fines", icon: AlertTriangle },
           { title: "Defaulter Tracking", url: "/fees/defaulters", icon: Shield },
           { title: "Refund Management", url: "/fees/refunds", icon: RotateCcw },
