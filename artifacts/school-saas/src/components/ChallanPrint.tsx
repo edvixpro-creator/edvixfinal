@@ -239,38 +239,84 @@ function ChallanCopy({
         </div>
       </div>
 
-      {/* ══════════════ STUDENT INFO GRID ══════════════ */}
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        borderBottom: `1.5px solid ${fmt.header}30`,
-        backgroundColor: "#fafafa",
-      }}>
-        {[
-          settings.showStudentName    && ["Student Name",    subject.studentName],
-          settings.showAdmissionNo    && ["Admission No.",   subject.admissionNo],
-          settings.showFatherName     && subject.fatherName && ["Father Name", subject.fatherName],
-          settings.showRollNo         && subject.rollNo     && ["Roll No.",    subject.rollNo],
-          settings.showClass          && ["Class / Grade",   subject.className + (settings.showSection && subject.section ? ` — ${subject.section}` : "")],
-          settings.showCampus         && subject.campus     && ["Campus",      subject.campus],
-          settings.showFamilyId       && subject.familyId   && ["Family ID",   subject.familyId],
-          ["Month",                   subject.issuanceMonth],
-        ].filter(Boolean).map((pair: any, i, arr) => (
-          <div key={i} style={{
-            padding: compact ? "3px 8px" : "4px 8px",
-            ...hLine,
-            ...(i % 2 === 0 ? vLine : {}),
-            borderBottom: i < arr.length - 2 ? `1px solid ${fmt.header}18` : "none",
-          }}>
-            <div style={{ fontSize: xsPx, color: "#9ca3af", fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.3 }}>
-              {pair[0]}
+      {/* ══════════════ FAMILY HEADER (family-wise challans only) ══════════════ */}
+      {subject.familyStudents && (
+        <div style={{
+          backgroundColor: fmt.header,
+          padding: compact ? "5px 10px" : "7px 10px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          borderBottom: `2px solid ${fmt.header}`,
+        }}>
+          <div>
+            <div style={{ fontSize: xsPx - 0.5, color: "rgba(255,255,255,0.7)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6 }}>
+              Family Name
             </div>
-            <div style={{ fontSize: basePx, color: "#111827", fontWeight: 700, marginTop: 1 }}>
-              {pair[1] || "—"}
+            <div style={{ fontSize: compact ? 9 : 10.5, fontWeight: 900, color: "#fff", marginTop: 1, letterSpacing: 0.2 }}>
+              {subject.guardianName ?? "—"}
             </div>
           </div>
-        ))}
-      </div>
+          <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+            {subject.familyId && (
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontSize: xsPx - 0.5, color: "rgba(255,255,255,0.7)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6 }}>Family No.</div>
+                <div style={{ fontSize: compact ? 9 : 10.5, fontWeight: 900, color: "#fff", marginTop: 1 }}>{subject.familyId}</div>
+              </div>
+            )}
+            <div style={{ textAlign: "right" }}>
+              <div style={{ fontSize: xsPx - 0.5, color: "rgba(255,255,255,0.7)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6 }}>Month</div>
+              <div style={{ fontSize: compact ? 9 : 10, fontWeight: 800, color: "#fff", marginTop: 1 }}>{subject.issuanceMonth}</div>
+            </div>
+            <div style={{
+              backgroundColor: "rgba(255,255,255,0.18)",
+              border: "1.5px solid rgba(255,255,255,0.35)",
+              borderRadius: 4,
+              padding: "2px 8px",
+              textAlign: "center",
+            }}>
+              <div style={{ fontSize: xsPx - 0.5, color: "rgba(255,255,255,0.75)", fontWeight: 600, textTransform: "uppercase" }}>Students</div>
+              <div style={{ fontSize: compact ? 9 : 10, fontWeight: 900, color: "#fff" }}>{subject.familyStudents.length}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════ STUDENT INFO GRID (non-family only) ══════════════ */}
+      {!subject.familyStudents && (
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          borderBottom: `1.5px solid ${fmt.header}30`,
+          backgroundColor: "#fafafa",
+        }}>
+          {[
+            settings.showStudentName    && ["Student Name",    subject.studentName],
+            settings.showAdmissionNo    && ["Admission No.",   subject.admissionNo],
+            settings.showFatherName     && subject.fatherName && ["Father Name", subject.fatherName],
+            settings.showRollNo         && subject.rollNo     && ["Roll No.",    subject.rollNo],
+            settings.showClass          && ["Class / Grade",   subject.className + (settings.showSection && subject.section ? ` — ${subject.section}` : "")],
+            settings.showCampus         && subject.campus     && ["Campus",      subject.campus],
+            settings.showFamilyId       && subject.familyId   && ["Family ID",   subject.familyId],
+            ["Month",                   subject.issuanceMonth],
+          ].filter(Boolean).map((pair: any, i, arr) => (
+            <div key={i} style={{
+              padding: compact ? "3px 8px" : "4px 8px",
+              ...hLine,
+              ...(i % 2 === 0 ? vLine : {}),
+              borderBottom: i < arr.length - 2 ? `1px solid ${fmt.header}18` : "none",
+            }}>
+              <div style={{ fontSize: xsPx, color: "#9ca3af", fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.3 }}>
+                {pair[0]}
+              </div>
+              <div style={{ fontSize: basePx, color: "#111827", fontWeight: 700, marginTop: 1 }}>
+                {pair[1] || "—"}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* ══════════════ FEE TABLE ══════════════ */}
       <div style={{ borderBottom: `1.5px solid ${fmt.header}30`, flex: 1, overflow: "hidden" }}>
@@ -286,45 +332,135 @@ function ChallanCopy({
           <span style={{ fontSize: xsPx, color: "rgba(255,255,255,0.85)", fontWeight: 600, textAlign: "right" }}>Amount (Rs.)</span>
         </div>
 
-        {/* Fee rows */}
-        {rows.map((row, i) => {
-          const net = row.amount + (settings.showFineRow ? (row.fineAmount || 0) : 0) - (settings.showDiscountRow ? (row.concessionAmount || 0) : 0);
-          return (
-            <div key={i} style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 26% 22%",
-              padding: compact ? "2.5px 8px" : "3.5px 8px",
-              borderBottom: `1px solid #f3f4f6`,
-              backgroundColor: i % 2 === 0 ? "#fff" : "#fafafa",
-            }}>
-              <div>
-                <span style={{ fontSize: basePx, color: "#1f2937" }}>{row.feeHeadName}</span>
-                {settings.showFineRow && (row.fineAmount || 0) > 0 && (
-                  <span style={{ fontSize: xsPx, color: "#dc2626", marginLeft: 4 }}>+{(row.fineAmount||0).toLocaleString("en-PK")} fine</span>
-                )}
-                {settings.showDiscountRow && (row.concessionAmount || 0) > 0 && (
-                  <span style={{ fontSize: xsPx, color: "#16a34a", marginLeft: 4 }}>-{(row.concessionAmount||0).toLocaleString("en-PK")} disc.</span>
-                )}
-              </div>
-              <div style={{ fontSize: basePx, color: "#374151", textAlign: "center" }}>{row.billingMonth || "—"}</div>
-              <div style={{ fontSize: basePx, fontWeight: 700, color: "#111827", textAlign: "right" }}>{net.toLocaleString("en-PK")}</div>
-            </div>
-          );
-        })}
+        {/* ── Family-wise: per-student sections ── */}
+        {subject.familyStudents ? (
+          <>
+            {subject.familyStudents.map((fs, si) => {
+              const studentTotal = fs.rows.reduce((s, r) =>
+                s + r.amount + (settings.showFineRow ? (r.fineAmount || 0) : 0) - (settings.showDiscountRow ? (r.concessionAmount || 0) : 0), 0);
+              return (
+                <div key={si}>
+                  {/* Student heading row */}
+                  <div style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 26% 22%",
+                    padding: compact ? "2.5px 8px" : "3.5px 8px",
+                    backgroundColor: fmt.header + "18",
+                    borderBottom: `1px solid ${fmt.header}30`,
+                    borderTop: si > 0 ? `1.5px solid ${fmt.header}30` : undefined,
+                  }}>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                      <span style={{ fontSize: basePx, fontWeight: 800, color: fmt.header }}>{fs.studentName}</span>
+                      <span style={{ fontSize: xsPx, color: "#6b7280" }}>Adm# {fs.admissionNo}</span>
+                    </div>
+                    <div style={{ fontSize: xsPx, color: "#374151", textAlign: "center", fontWeight: 600 }}>{fs.className}</div>
+                    <div />
+                  </div>
 
-        {/* Arrears */}
-        {settings.showPreviousBalance && arrears > 0 && (
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 26% 22%",
-            padding: compact ? "2.5px 8px" : "3.5px 8px",
-            borderTop: `1px dashed ${fmt.header}40`,
-            backgroundColor: "#fffbeb",
-          }}>
-            <div style={{ fontSize: basePx, color: "#92400e", fontStyle: "italic" }}>Previous Balance / Arrears</div>
-            <div />
-            <div style={{ fontSize: basePx, fontWeight: 700, color: "#92400e", textAlign: "right" }}>{arrears.toLocaleString("en-PK")}</div>
-          </div>
+                  {/* This student's fee rows */}
+                  {fs.rows.map((row, ri) => {
+                    const net = row.amount + (settings.showFineRow ? (row.fineAmount || 0) : 0) - (settings.showDiscountRow ? (row.concessionAmount || 0) : 0);
+                    return (
+                      <div key={ri} style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 26% 22%",
+                        padding: compact ? "2px 8px 2px 16px" : "3px 8px 3px 16px",
+                        borderBottom: `1px solid #f3f4f6`,
+                        backgroundColor: ri % 2 === 0 ? "#fff" : "#fafafa",
+                      }}>
+                        <div>
+                          <span style={{ fontSize: basePx, color: "#1f2937" }}>{row.feeHeadName}</span>
+                          {settings.showFineRow && (row.fineAmount || 0) > 0 && (
+                            <span style={{ fontSize: xsPx, color: "#dc2626", marginLeft: 4 }}>+{(row.fineAmount||0).toLocaleString("en-PK")} fine</span>
+                          )}
+                          {settings.showDiscountRow && (row.concessionAmount || 0) > 0 && (
+                            <span style={{ fontSize: xsPx, color: "#16a34a", marginLeft: 4 }}>-{(row.concessionAmount||0).toLocaleString("en-PK")} disc.</span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: basePx, color: "#374151", textAlign: "center" }}>{row.billingMonth || "—"}</div>
+                        <div style={{ fontSize: basePx, fontWeight: 700, color: "#111827", textAlign: "right" }}>{net.toLocaleString("en-PK")}</div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Per-student subtotal */}
+                  <div style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 26% 22%",
+                    padding: compact ? "2px 8px" : "3px 8px",
+                    backgroundColor: fmt.header + "0d",
+                    borderBottom: `1px solid ${fmt.header}20`,
+                  }}>
+                    <div style={{ fontSize: xsPx, color: fmt.header, fontWeight: 700, fontStyle: "italic" }}>
+                      Subtotal — {fs.studentName}
+                    </div>
+                    <div />
+                    <div style={{ fontSize: basePx, fontWeight: 800, color: fmt.header, textAlign: "right" }}>
+                      {studentTotal.toLocaleString("en-PK")}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Arrears (family mode) */}
+            {settings.showPreviousBalance && arrears > 0 && (
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 26% 22%",
+                padding: compact ? "2.5px 8px" : "3.5px 8px",
+                borderTop: `1px dashed ${fmt.header}40`,
+                backgroundColor: "#fffbeb",
+              }}>
+                <div style={{ fontSize: basePx, color: "#92400e", fontStyle: "italic" }}>Previous Balance / Arrears</div>
+                <div />
+                <div style={{ fontSize: basePx, fontWeight: 700, color: "#92400e", textAlign: "right" }}>{arrears.toLocaleString("en-PK")}</div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Regular (non-family) fee rows */}
+            {rows.map((row, i) => {
+              const net = row.amount + (settings.showFineRow ? (row.fineAmount || 0) : 0) - (settings.showDiscountRow ? (row.concessionAmount || 0) : 0);
+              return (
+                <div key={i} style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 26% 22%",
+                  padding: compact ? "2.5px 8px" : "3.5px 8px",
+                  borderBottom: `1px solid #f3f4f6`,
+                  backgroundColor: i % 2 === 0 ? "#fff" : "#fafafa",
+                }}>
+                  <div>
+                    <span style={{ fontSize: basePx, color: "#1f2937" }}>{row.feeHeadName}</span>
+                    {settings.showFineRow && (row.fineAmount || 0) > 0 && (
+                      <span style={{ fontSize: xsPx, color: "#dc2626", marginLeft: 4 }}>+{(row.fineAmount||0).toLocaleString("en-PK")} fine</span>
+                    )}
+                    {settings.showDiscountRow && (row.concessionAmount || 0) > 0 && (
+                      <span style={{ fontSize: xsPx, color: "#16a34a", marginLeft: 4 }}>-{(row.concessionAmount||0).toLocaleString("en-PK")} disc.</span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: basePx, color: "#374151", textAlign: "center" }}>{row.billingMonth || "—"}</div>
+                  <div style={{ fontSize: basePx, fontWeight: 700, color: "#111827", textAlign: "right" }}>{net.toLocaleString("en-PK")}</div>
+                </div>
+              );
+            })}
+
+            {/* Arrears (non-family mode) */}
+            {settings.showPreviousBalance && arrears > 0 && (
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 26% 22%",
+                padding: compact ? "2.5px 8px" : "3.5px 8px",
+                borderTop: `1px dashed ${fmt.header}40`,
+                backgroundColor: "#fffbeb",
+              }}>
+                <div style={{ fontSize: basePx, color: "#92400e", fontStyle: "italic" }}>Previous Balance / Arrears</div>
+                <div />
+                <div style={{ fontSize: basePx, fontWeight: 700, color: "#92400e", textAlign: "right" }}>{arrears.toLocaleString("en-PK")}</div>
+              </div>
+            )}
+          </>
         )}
       </div>
 

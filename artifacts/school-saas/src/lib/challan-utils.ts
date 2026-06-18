@@ -165,6 +165,13 @@ export interface ChallanInvoiceRow {
   concessionAmount?: number;
 }
 
+export interface FamilyStudentSection {
+  studentName: string;
+  admissionNo: string;
+  className: string;
+  rows: ChallanInvoiceRow[];
+}
+
 export interface ChallanSubject {
   studentName: string;
   fatherName?: string;
@@ -181,6 +188,8 @@ export interface ChallanSubject {
   dueDate: string;
   feeBillNo: string;
   issuanceMonth: string;
+  /** Present only on family-wise challans — each student's own rows */
+  familyStudents?: FamilyStudentSection[];
 }
 
 export interface SchoolInfo {

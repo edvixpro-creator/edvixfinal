@@ -179,27 +179,53 @@ export default function ChallanPage() {
     });
 
     if (familyWise) {
-      // Group students by guardianName (family), combine all siblings' rows into one challan
-      const byFamily = new Map<string, { studentNames: string[]; invs: FeeInvoice[]; firstStudentId: string }>();
+      // Group by family, preserving per-student invoice breakdown
+      const byFamily = new Map<string, {
+        firstStudentId: string;
+        studentIds: string[];
+        byStudent: Map<string, FeeInvoice[]>;
+      }>();
       for (const inv of targetInvoices) {
         if (!inv.studentId) continue;
         const student = students.find((s) => s.id === inv.studentId);
         const key = student?.guardianName || student?.id || inv.studentId;
-        if (!byFamily.has(key)) byFamily.set(key, { studentNames: [], invs: [], firstStudentId: inv.studentId });
+        if (!byFamily.has(key)) byFamily.set(key, { firstStudentId: inv.studentId, studentIds: [], byStudent: new Map() });
         const entry = byFamily.get(key)!;
-        if (!entry.studentNames.includes(student?.firstName ?? "")) {
-          entry.studentNames.push(`${student?.firstName ?? ""} ${student?.lastName ?? ""}`.trim());
-        }
-        entry.invs.push(inv);
+        if (!entry.studentIds.includes(inv.studentId)) entry.studentIds.push(inv.studentId);
+        if (!entry.byStudent.has(inv.studentId)) entry.byStudent.set(inv.studentId, []);
+        entry.byStudent.get(inv.studentId)!.push(inv);
       }
       const result: ChallanSubject[] = [];
-      for (const [familyKey, { studentNames, invs, firstStudentId }] of byFamily) {
-        const subj = buildSubject(firstStudentId, students, invs, classes);
+      const now = new Date();
+      const issuanceMonth = now.toLocaleString("default", { month: "long" }) + " " + now.getFullYear();
+      for (const [, { firstStudentId, studentIds, byStudent }] of byFamily) {
+        const allInvs = Array.from(byStudent.values()).flat();
+        const subj = buildSubject(firstStudentId, students, allInvs, classes);
         if (!subj) continue;
-        // Override student name to show all siblings
+        const familyStudents = studentIds.map((sid) => {
+          const st = students.find((s) => s.id === sid);
+          const className = classes.find((c) => c.id === st?.classId)?.name ?? "—";
+          const invs = byStudent.get(sid) ?? [];
+          return {
+            studentName: st ? `${st.firstName} ${st.lastName}` : sid,
+            admissionNo: st?.admissionNo ?? "—",
+            className,
+            rows: invs.map((inv) => ({
+              feeHeadName: inv.feeHeadName ?? inv.description,
+              billingMonth: inv.month
+                ? new Date(inv.month + "-01").toLocaleString("default", { month: "short", year: "numeric" })
+                : issuanceMonth,
+              amount: inv.amount,
+              fineAmount: inv.fineAmount ?? 0,
+              concessionAmount: inv.concessionAmount ?? 0,
+            })),
+          };
+        });
+        const firstStudent = students.find((s) => s.id === firstStudentId);
         result.push({
           ...subj,
-          studentName: studentNames.length > 1 ? studentNames.join(" & ") : studentNames[0] ?? subj.studentName,
+          studentName: firstStudent ? `${firstStudent.firstName} ${firstStudent.lastName}` : subj.studentName,
+          familyStudents,
         });
       }
       return result;
