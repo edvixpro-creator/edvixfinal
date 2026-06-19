@@ -512,7 +512,12 @@ function ContextSwitcher({ me }: { me: any }) {
   });
 
   const hasMemberships = me.memberships && me.memberships.length > 0;
-  if (!me.isPlatformOwner && (!me.memberships || me.memberships.length <= 1)) {
+
+  // Custom-auth users (teachers/parents via JWT cookie) have no Clerk memberships
+  // but do have activeRole + activeSchoolId — show them as a single read-only entry
+  const isCustomOnly = !me.isPlatformOwner && !hasMemberships && !!me.activeRole && !!me.activeSchoolId;
+
+  if (!me.isPlatformOwner && !hasMemberships && !isCustomOnly) {
     return null;
   }
 
@@ -552,8 +557,14 @@ function ContextSwitcher({ me }: { me: any }) {
     }
   };
 
+  const ROLE_EMOJI: Record<string, string> = {
+    school_admin: "🏫", teacher: "📚", parent: "👨‍👩‍👦", student: "🎓", platform_owner: "⚙️",
+  };
+
   let currentValue = "";
-  if (me.isPlatformOwner && !me.activeSchoolId) {
+  if (isCustomOnly) {
+    currentValue = "custom";
+  } else if (me.isPlatformOwner && !me.activeSchoolId) {
     currentValue = "owner";
   } else if (me.isPlatformOwner && me.activeSchoolId) {
     currentValue = `school:${me.activeSchoolId}:${me.activeRole ?? "school_admin"}`;
@@ -561,13 +572,28 @@ function ContextSwitcher({ me }: { me: any }) {
     currentValue = me.memberships?.find((m: any) => m.schoolId === me.activeSchoolId && m.role === me.activeRole)?.id || "";
   }
 
+  const customRoleLabel = me.activeRole
+    ? me.activeRole.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
+    : "User";
+
   return (
     <div className="w-64">
-      <Select value={currentValue} onValueChange={handleValueChange}>
+      <Select value={currentValue} onValueChange={isCustomOnly ? undefined : handleValueChange}>
         <SelectTrigger>
           <SelectValue placeholder="Select portal..." />
         </SelectTrigger>
         <SelectContent>
+          {/* Custom-auth user: show their current role as a single read-only entry */}
+          {isCustomOnly && (
+            <>
+              <div className="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                {me.activeSchoolName ?? "School"}
+              </div>
+              <SelectItem value="custom">
+                {ROLE_EMOJI[me.activeRole] ?? "👤"} {customRoleLabel}
+              </SelectItem>
+            </>
+          )}
           {me.isPlatformOwner && (
             <SelectItem value="owner">
               ⚙️ Platform Owner
