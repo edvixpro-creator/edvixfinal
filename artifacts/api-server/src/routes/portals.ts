@@ -22,6 +22,7 @@ import {
   payrollRecordsTable,
   salaryStructuresTable,
   schoolsTable,
+  hrSettingsTable,
 } from "@workspace/db";
 import {
   GetTeacherSummaryResponse,
@@ -255,6 +256,19 @@ router.get("/teacher/summary", async (req, res): Promise<void> => {
 router.get("/teacher/classes", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   res.json(GetTeacherClassesResponse.parse(await teacherClasses(ctx)));
+});
+
+router.get("/teacher/leave-quota", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  if (!ctx.schoolId) { res.status(403).json({ error: "Forbidden" }); return; }
+  const [row] = await db.select().from(hrSettingsTable)
+    .where(and(eq(hrSettingsTable.schoolId, ctx.schoolId), eq(hrSettingsTable.section, "leave")));
+  let types: any[] = [];
+  if (row) {
+    try { const d = JSON.parse(row.data); types = d.types ?? []; } catch {}
+  }
+  const totalQuota = types.filter((t: any) => t.enabled).reduce((s: number, t: any) => s + (Number(t.quota) || 0), 0);
+  res.json({ types, totalQuota: totalQuota || null });
 });
 
 router.get("/teacher/payslips", async (req, res): Promise<void> => {

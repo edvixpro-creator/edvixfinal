@@ -235,9 +235,9 @@ export default function TeacherDashboard() {
         setPtmCount(sessions.filter(p => p.date && p.date >= todayStr && p.status !== "cancelled").length);
       })
       .catch(() => {});
-    fetch("/api/hr-settings/leave")
+    fetch("/api/teacher/leave-quota")
       .then(r => r.ok ? r.json() : {})
-      .then((data: any) => { if (data?.annualLeave) setLeaveQuota(Number(data.annualLeave)); })
+      .then((data: any) => { if (data?.totalQuota) setLeaveQuota(Number(data.totalQuota)); })
       .catch(() => {});
   }, []);
 
