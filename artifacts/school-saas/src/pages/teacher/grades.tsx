@@ -118,15 +118,20 @@ export default function TeacherGradesPage() {
 
   const resolvedExam = matchedExams.find((e) => e.id === examId) ?? null;
 
-  // Seed totalMarksInput when exam resolves (only if not yet set by user)
-  const prevExamId = useRef("");
+  // Seed totalMarksInput once per exam selection; never overwrite user edits
+  const totalMarksSeeded = useRef(false);
   useEffect(() => {
-    if (examId !== prevExamId.current) {
-      prevExamId.current = examId;
-      if (resolvedExam) setTotalMarksInput(String(resolvedExam.maxMarks));
-      else setTotalMarksInput("");
+    // examId changed — reset everything
+    totalMarksSeeded.current = false;
+    setTotalMarksInput("");
+  }, [examId]);
+  useEffect(() => {
+    // Seed from exam data the first time it arrives for the current examId
+    if (resolvedExam && !totalMarksSeeded.current) {
+      totalMarksSeeded.current = true;
+      setTotalMarksInput(String(resolvedExam.maxMarks));
     }
-  }, [examId, resolvedExam]);
+  }, [resolvedExam]);
 
   const maxMarks = totalMarksInput.trim() !== "" && !isNaN(Number(totalMarksInput))
     ? Number(totalMarksInput)
