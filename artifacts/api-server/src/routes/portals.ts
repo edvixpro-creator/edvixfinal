@@ -65,13 +65,13 @@ async function staffPhotoUrl(staffId: string): Promise<string | null> {
   return s?.photoUrl ?? null;
 }
 
-async function staffAssessmentScore(staffId: string): Promise<{ score: number; grade: string }> {
+async function staffAssessmentScore(staffId: string): Promise<{ score: number | null; grade: string | null }> {
   const records = await db
     .select({ status: staffAttendanceTable.status })
     .from(staffAttendanceTable)
     .where(eq(staffAttendanceTable.staffId, staffId));
   const considered = records.filter(r => !["holiday"].includes(r.status));
-  if (considered.length === 0) return { score: 100, grade: "A+" };
+  if (considered.length === 0) return { score: null, grade: null };
   const points = considered.reduce((sum, r) => {
     if (r.status === "present") return sum + 1;
     if (r.status === "late" || r.status === "halfday") return sum + 0.7;
