@@ -159,6 +159,147 @@ router.post("/auth/custom-login", async (req, res) => {
   }
 });
 
+// Mobile login — returns token in body instead of cookie (for native apps)
+router.post("/auth/mobile-login", async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ error: "Username and password are required" });
+    }
+
+    const u = username.trim();
+    const p = password.trim();
+
+    // Try staff first
+    const [staff] = await db
+      .select()
+      .from(staffTable)
+      .where(and(eq(staffTable.loginUsername, u), eq(staffTable.loginPassword, p)));
+
+    if (staff) {
+      const membership = await db
+        .select()
+        .from(membershipsTable)
+        .where(and(eq(membershipsTable.schoolId, staff.schoolId), eq(membershipsTable.linkedStaffId, staff.id)))
+        .then((r) => r[0] ?? null);
+
+      let user = staff.email
+        ? await db.select().from(usersTable).where(eq(usersTable.email, staff.email)).then((r) => r[0] ?? null)
+        : null;
+
+      if (!user) {
+        const syntheticEmail = `staff-${staff.id}@edvixpro.local`;
+        user = await db.select().from(usersTable).where(eq(usersTable.email, syntheticEmail)).then((r) => r[0] ?? null);
+        if (!user) {
+          [user] = await db.insert(usersTable).values({
+            email: staff.email || syntheticEmail,
+            firstName: staff.firstName,
+            lastName: staff.lastName,
+            isPlatformOwner: false,
+            activeSchoolId: staff.schoolId,
+          }).returning();
+        }
+      }
+
+      if (!user.activeSchoolId) {
+        await db.update(usersTable).set({ activeSchoolId: staff.schoolId }).where(eq(usersTable.id, user.id));
+      }
+
+      const role = membership?.role ?? staff.role ?? "teacher";
+      const payload = {
+        type: "custom",
+        userId: user.id,
+        schoolId: staff.schoolId,
+        membershipId: membership?.id ?? null,
+        role,
+        staffId: staff.id,
+        guardianId: null as string | null,
+        studentId: null as string | null,
+      };
+
+      const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "30d" });
+
+      return res.json({
+        ok: true,
+        token,
+        role,
+        firstName: staff.firstName,
+        lastName: staff.lastName,
+        schoolId: staff.schoolId,
+        staffId: staff.id,
+        guardianId: null,
+        studentId: null,
+      });
+    }
+
+    // Try guardian
+    const [guardian] = await db
+      .select()
+      .from(guardiansTable)
+      .where(and(eq(guardiansTable.loginUsername, u), eq(guardiansTable.loginPassword, p)));
+
+    if (guardian) {
+      const membership = await db
+        .select()
+        .from(membershipsTable)
+        .where(and(eq(membershipsTable.schoolId, guardian.schoolId), eq(membershipsTable.linkedGuardianId, guardian.id)))
+        .then((r) => r[0] ?? null);
+
+      let user = guardian.email
+        ? await db.select().from(usersTable).where(eq(usersTable.email, guardian.email)).then((r) => r[0] ?? null)
+        : null;
+
+      if (!user) {
+        const syntheticEmail = `guardian-${guardian.id}@edvixpro.local`;
+        user = await db.select().from(usersTable).where(eq(usersTable.email, syntheticEmail)).then((r) => r[0] ?? null);
+        if (!user) {
+          [user] = await db.insert(usersTable).values({
+            email: guardian.email || syntheticEmail,
+            firstName: guardian.firstName,
+            lastName: guardian.lastName,
+            isPlatformOwner: false,
+            activeSchoolId: guardian.schoolId,
+          }).returning();
+        }
+      }
+
+      if (!user.activeSchoolId) {
+        await db.update(usersTable).set({ activeSchoolId: guardian.schoolId }).where(eq(usersTable.id, user.id));
+      }
+
+      const role = membership?.role ?? "parent";
+      const payload = {
+        type: "custom",
+        userId: user.id,
+        schoolId: guardian.schoolId,
+        membershipId: membership?.id ?? null,
+        role,
+        staffId: null as string | null,
+        guardianId: guardian.id,
+        studentId: null as string | null,
+      };
+
+      const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "30d" });
+
+      return res.json({
+        ok: true,
+        token,
+        role,
+        firstName: guardian.firstName,
+        lastName: guardian.lastName,
+        schoolId: guardian.schoolId,
+        staffId: null,
+        guardianId: guardian.id,
+        studentId: null,
+      });
+    }
+
+    return res.status(401).json({ error: "Invalid username or password" });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.post("/auth/custom-logout", (req, res) => {
   res.clearCookie(COOKIE_NAME, { path: "/" });
   res.json({ ok: true });

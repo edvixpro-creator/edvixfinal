@@ -219,7 +219,6 @@ export async function requireAuth(
       if (payload?.type === "custom" && payload.userId) {
         const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.userId));
         if (user) {
-          // Build a minimal ctx from JWT payload so we don't need extra DB calls
           const ctx: AppCtx = {
             user,
             role: payload.role ?? "none",
@@ -235,7 +234,35 @@ export async function requireAuth(
         }
       }
     } catch (_) {
-      // Invalid/expired token — fall through to Clerk check
+      // Invalid/expired token — fall through to Bearer/Clerk check
+    }
+  }
+
+  // ── Bearer token auth (mobile app) ───────────────────────────────────────
+  const authHeader = req.headers["authorization"];
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const bearerToken = authHeader.slice(7);
+    try {
+      const payload = jwt.verify(bearerToken, JWT_SECRET) as any;
+      if (payload?.type === "custom" && payload.userId) {
+        const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.userId));
+        if (user) {
+          const ctx: AppCtx = {
+            user,
+            role: payload.role ?? "none",
+            schoolId: payload.schoolId ?? null,
+            membershipId: payload.membershipId ?? null,
+            staffId: payload.staffId ?? null,
+            studentId: payload.studentId ?? null,
+            guardianId: payload.guardianId ?? null,
+          };
+          (req as AuthedRequest).ctx = ctx;
+          next();
+          return;
+        }
+      }
+    } catch (_) {
+      // Invalid/expired bearer token — fall through to Clerk check
     }
   }
 
