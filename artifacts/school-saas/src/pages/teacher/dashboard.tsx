@@ -57,6 +57,125 @@ function PayslipModal({ onClose }: { onClose: () => void }) {
     }).catch(() => setLoading(false));
   }, []);
 
+  function handlePrint() {
+    if (!selected || !data) return;
+    const si = data.school;
+    const st = data.staff;
+    const ss = data.salaryStructure;
+    const logoHtml = si?.logoUrl
+      ? `<img src="${si.logoUrl}" style="height:64px;width:64px;object-fit:contain;border-radius:8px;" />`
+      : `<div style="height:64px;width:64px;background:#1e3a5f;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:700;">${(si?.name ?? "S").charAt(0)}</div>`;
+    const earnRows: [string, number][] = [
+      ["Basic Salary", selected.basicSalary],
+      ...(ss?.houseRent ? [["House Rent", ss.houseRent] as [string, number]] : []),
+      ...(ss?.medicalAllowance ? [["Medical Allowance", ss.medicalAllowance] as [string, number]] : []),
+      ...(ss?.conveyanceAllowance ? [["Conveyance Allowance", ss.conveyanceAllowance] as [string, number]] : []),
+      ...(ss?.specialAllowance ? [["Special Allowance", ss.specialAllowance] as [string, number]] : []),
+      ...(ss?.otherAllowance ? [["Other Allowance", ss.otherAllowance] as [string, number]] : []),
+    ];
+    const dedRows: [string, number][] = [
+      ...(ss?.incomeTax ? [["Income Tax", ss.incomeTax] as [string, number]] : []),
+      ...(ss?.providentFund ? [["Provident Fund", ss.providentFund] as [string, number]] : []),
+      ...(ss?.eobiContribution ? [["EOBI Contribution", ss.eobiContribution] as [string, number]] : []),
+      ...(ss?.otherDeduction ? [["Other Deduction", ss.otherDeduction] as [string, number]] : []),
+      ...(selected.loanDeduction ? [["Loan Installment", selected.loanDeduction] as [string, number]] : []),
+      ...(selected.advanceDeduction ? [["Salary Advance", selected.advanceDeduction] as [string, number]] : []),
+      ...(selected.holdDeduction ? [["Security Hold", selected.holdDeduction] as [string, number]] : []),
+    ];
+    const totalDed = dedRows.reduce((s, [, v]) => s + v, 0);
+    const fmtN = (n: number) => n.toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const earnHtml = [
+      ...earnRows.map(([lbl, val]) => `<tr><td style="padding:4px 8px 4px 0;color:#555">${lbl}</td><td style="padding:4px 0;text-align:right;color:#333">${fmtN(val)}</td></tr>`),
+      `<tr style="font-weight:700;border-top:1px solid #e5e7eb;"><td style="padding:5px 8px 4px 0">Gross Salary</td><td style="padding:5px 0;text-align:right;color:#16a34a">${fmtN(selected.grossSalary)}</td></tr>`,
+    ].join("");
+    const dedHtml = dedRows.length > 0
+      ? [
+          ...dedRows.map(([lbl, val]) => `<tr><td style="padding:4px 8px 4px 0;color:#555">${lbl}</td><td style="padding:4px 0;text-align:right;color:#dc2626">${fmtN(val)}</td></tr>`),
+          `<tr style="font-weight:700;border-top:1px solid #e5e7eb;"><td style="padding:5px 8px 4px 0">Total Deductions</td><td style="padding:5px 0;text-align:right;color:#dc2626">${fmtN(totalDed)}</td></tr>`,
+        ].join("")
+      : `<tr><td colspan="2" style="padding:8px 0;color:#aaa;font-size:11px;text-align:center">No deductions</td></tr>`;
+    const paidStr = selected.paidAt
+      ? new Date(selected.paidAt).toLocaleDateString("en-PK", { day: "numeric", month: "long", year: "numeric" })
+      : null;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pay Slip — ${selected.month}</title>
+<style>
+  * { margin:0;padding:0;box-sizing:border-box; }
+  body { font-family: Arial, sans-serif; font-size: 13px; color: #111; background:#fff; }
+  @page { size: A4; margin: 18mm 15mm; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  .header { background: #1e3a5f; color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 18px; border-radius: 8px 8px 0 0; }
+  .school-name { font-size: 20px; font-weight: 700; }
+  .school-meta { font-size: 11px; opacity: 0.85; margin-top: 3px; }
+  .title-bar { background: #f0f4fa; border: 1px solid #dde3ef; border-top: none; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .title-bar h2 { font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #1e3a5f; }
+  .section { padding: 14px 24px; border: 1px solid #dde3ef; border-top: none; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; font-size: 12px; }
+  .info-grid .lbl { color: #777; }
+  .info-grid .val { font-weight: 600; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+  .col-head { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 2px solid currentColor; }
+  .col-head.earn { color: #16a34a; }
+  .col-head.ded { color: #dc2626; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .net-bar { background: #1e3a5f; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; border-radius: 0 0 8px 8px; }
+  .net-bar .label { font-size: 13px; font-weight: 700; }
+  .net-bar .amount { font-size: 18px; font-weight: 700; }
+  .sig { display: flex; justify-content: space-between; font-size: 11px; color: #555; padding-top: 32px; }
+  .sig-line { border-top: 1px solid #999; width: 160px; padding-top: 4px; text-align: center; }
+  .footer-note { font-size: 10px; color: #aaa; text-align: center; margin-top: 14px; }
+</style>
+</head><body>
+<div class="wrap">
+  <div class="header">
+    ${logoHtml}
+    <div>
+      <div class="school-name">${si?.name ?? "School"}</div>
+      ${si?.address ? `<div class="school-meta">${si.address}</div>` : ""}
+    </div>
+  </div>
+  <div class="title-bar">
+    <h2>PAY SLIP</h2>
+    <span style="font-size:12px;color:#555">${selected.month}</span>
+  </div>
+  <div class="section">
+    <div class="info-grid">
+      <div><span class="lbl">Employee: </span><span class="val">${st ? st.firstName + " " + st.lastName : "—"}</span></div>
+      ${st?.jobTitle ? `<div><span class="lbl">Designation: </span><span class="val">${st.jobTitle}</span></div>` : ""}
+      ${st?.department ? `<div><span class="lbl">Department: </span><span class="val">${st.department}</span></div>` : ""}
+      ${st?.employeeId ? `<div><span class="lbl">Employee ID: </span><span class="val">${st.employeeId}</span></div>` : ""}
+      ${selected.presentDays != null ? `<div><span class="lbl">Days Present: </span><span class="val">${selected.presentDays} / ${selected.attendanceDays ?? "—"}</span></div>` : ""}
+      <div><span class="lbl">Status: </span><span class="val" style="text-transform:capitalize">${selected.status}</span></div>
+      ${paidStr ? `<div><span class="lbl">Paid On: </span><span class="val">${paidStr}</span></div>` : ""}
+    </div>
+  </div>
+  <div class="section cols">
+    <div>
+      <div class="col-head earn">Earnings</div>
+      <table><tbody>${earnHtml}</tbody></table>
+    </div>
+    <div>
+      <div class="col-head ded">Deductions</div>
+      <table><tbody>${dedHtml}</tbody></table>
+    </div>
+  </div>
+  <div class="net-bar">
+    <span class="label">NET SALARY</span>
+    <span class="amount">${fmtN(selected.netSalary)}</span>
+  </div>
+  <div class="sig">
+    <div class="sig-line">Employee Signature</div>
+    <div class="sig-line">Accounts Officer</div>
+    <div class="sig-line">Principal / Director</div>
+  </div>
+  <div class="footer-note">Generated: ${new Date().toLocaleDateString()} &nbsp;|&nbsp; This is a computer-generated document.</div>
+</div>
+<script>window.onload = () => { window.print(); }<\/script>
+</body></html>`;
+    const w = window.open("", "_blank", "width=800,height=900");
+    if (w) { w.document.write(html); w.document.close(); }
+  }
+
   const statusColor = (s: string) =>
     s === "paid" ? "#16a34a" : s === "approved" ? "#2563eb" : s === "reviewed" ? "#d97706" : "#64748b";
 
@@ -172,7 +291,7 @@ function PayslipModal({ onClose }: { onClose: () => void }) {
                 )}
                 {selected.notes && <p className="text-[10px] text-slate-400 mt-1 text-center italic">{selected.notes}</p>}
 
-                <button onClick={() => window.print()}
+                <button onClick={handlePrint}
                   className="mt-4 w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
                   <Printer size={12} /> Print Payslip
                 </button>
