@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
-const G = "#10B981";
-const G2 = "#059669";
+const G = "#7C3AED";
+const G2 = "#6D28D9";
 
 export default function TeacherProfile() {
   const colors = useColors();

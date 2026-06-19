@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { apiGet, apiFetch } from "@/utils/api";
 
-const PURPLE = "#8B5CF6";
+const PURPLE = "#7C3AED";
 
 interface ClassItem { id: string; name: string }
 

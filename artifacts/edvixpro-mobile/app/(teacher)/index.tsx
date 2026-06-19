@@ -17,8 +17,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { apiGet } from "@/utils/api";
 
-const G = "#10B981";
-const G2 = "#059669";
+const G = "#7C3AED";
+const G2 = "#6D28D9";
 
 interface Summary {
   activeStudents?: number;
@@ -43,11 +43,11 @@ function greeting() {
 
 const QUICK_ACTIONS = [
   { icon: "checkmark-circle", label: "Mark\nAttendance", color: G, route: "/(teacher)/attendance" },
-  { icon: "book-outline", label: "Homework", color: "#8B5CF6", route: "/(teacher)/homework" },
+  { icon: "book-outline", label: "Homework", color: "#A855F7", route: "/(teacher)/homework" },
   { icon: "document-text-outline", label: "Daily\nDiary", color: "#F59E0B", route: null },
   { icon: "bar-chart-outline", label: "Enter\nMarks", color: "#EF4444", route: null },
   { icon: "trending-up-outline", label: "Performance", color: "#3B82F6", route: null },
-  { icon: "people-outline", label: "Students", color: "#10B981", route: "/(teacher)/students" },
+  { icon: "people-outline", label: "Students", color: "#7C3AED", route: "/(teacher)/students" },
 ];
 
 export default function TeacherDashboard() {

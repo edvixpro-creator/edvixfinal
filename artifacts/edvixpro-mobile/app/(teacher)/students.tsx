@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { apiGet } from "@/utils/api";
 
-const G = "#10B981";
+const G = "#7C3AED";
 
 interface ClassItem { id: string; name: string }
 interface StudentItem {
@@ -223,7 +223,7 @@ function StudentDetail({ student, onClose }: { student: StudentItem; onClose: ()
   );
 }
 
-const G2 = "#059669";
+const G2 = "#6D28D9";
 
 const hdr = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1 },

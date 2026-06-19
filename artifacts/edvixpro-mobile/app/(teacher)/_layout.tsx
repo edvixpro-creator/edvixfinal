@@ -7,7 +7,7 @@ import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
-const TEACHER_GREEN = "#10B981";
+const TEACHER_GREEN = "#7C3AED";
 
 function NativeTeacherTabs() {
   return (

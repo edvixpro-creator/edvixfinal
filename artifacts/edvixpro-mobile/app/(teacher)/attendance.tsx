@@ -16,12 +16,12 @@ import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiGet, apiFetch } from "@/utils/api";
 
-const G = "#10B981";
+const G = "#7C3AED";
 
 type AttStatus = "present" | "absent" | "late" | "leave";
 
 const STATUS_CONFIG: Record<AttStatus, { label: string; color: string; icon: string }> = {
-  present: { label: "Present", color: "#10B981", icon: "checkmark-circle" },
+  present: { label: "Present", color: "#7C3AED", icon: "checkmark-circle" },
   absent:  { label: "Absent",  color: "#EF4444", icon: "close-circle" },
   late:    { label: "Late",    color: "#F59E0B", icon: "time" },
   leave:   { label: "Leave",   color: "#6366F1", icon: "airplane" },
@@ -252,7 +252,7 @@ export default function TeacherAttendance() {
   );
 }
 
-const G2 = "#059669";
+const G2 = "#6D28D9";
 
 const hdr = StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1 },
