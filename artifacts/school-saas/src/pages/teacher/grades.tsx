@@ -70,6 +70,7 @@ export default function TeacherGradesPage() {
   const [sectionId, setSectionId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [totalMarksInput, setTotalMarksInput] = useState(""); // editable override
+  const [passingMarksInput, setPassingMarksInput] = useState(""); // editable override
 
   const [localMarks, setLocalMarks] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Set<string>>(new Set());
@@ -118,18 +119,18 @@ export default function TeacherGradesPage() {
 
   const resolvedExam = matchedExams.find((e) => e.id === examId) ?? null;
 
-  // Seed totalMarksInput once per exam selection; never overwrite user edits
+  // Seed totalMarksInput + passingMarksInput once per exam selection; never overwrite user edits
   const totalMarksSeeded = useRef(false);
   useEffect(() => {
-    // examId changed — reset everything
     totalMarksSeeded.current = false;
     setTotalMarksInput("");
+    setPassingMarksInput("");
   }, [examId]);
   useEffect(() => {
-    // Seed from exam data the first time it arrives for the current examId
     if (resolvedExam && !totalMarksSeeded.current) {
       totalMarksSeeded.current = true;
       setTotalMarksInput(String(resolvedExam.maxMarks));
+      setPassingMarksInput(resolvedExam.passingMarks != null ? String(resolvedExam.passingMarks) : "");
     }
   }, [resolvedExam]);
 
@@ -137,9 +138,12 @@ export default function TeacherGradesPage() {
     ? Number(totalMarksInput)
     : resolvedExam?.maxMarks ?? null;
 
-  // Passing % derived from exam's passingMarks; fallback 33%
-  const passingPct = resolvedExam?.passingMarks != null && resolvedExam.maxMarks
-    ? Math.round((resolvedExam.passingMarks / resolvedExam.maxMarks) * 100)
+  // Passing marks and % — prefer local input, then exam field, then 33% fallback
+  const passingMarksNum = passingMarksInput.trim() !== "" && !isNaN(Number(passingMarksInput))
+    ? Number(passingMarksInput)
+    : resolvedExam?.passingMarks ?? null;
+  const passingPct = passingMarksNum != null && maxMarks
+    ? Math.round((passingMarksNum / maxMarks) * 100)
     : 33;
 
   const { data: roster, isLoading: rosterLoading } = useQuery<GradeRoster>({
@@ -310,6 +314,21 @@ export default function TeacherGradesPage() {
               value={totalMarksInput}
               onChange={(e) => setTotalMarksInput(e.target.value)}
               placeholder="e.g. 100"
+              disabled={!classId}
+              className="w-28 h-9 text-sm font-semibold"
+            />
+          </div>
+
+          {/* Passing Marks — editable */}
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground font-medium">Passing Marks</Label>
+            <Input
+              type="number"
+              min={0}
+              max={totalMarksInput ? Number(totalMarksInput) : undefined}
+              value={passingMarksInput}
+              onChange={(e) => setPassingMarksInput(e.target.value)}
+              placeholder="e.g. 33"
               disabled={!classId}
               className="w-28 h-9 text-sm font-semibold"
             />
