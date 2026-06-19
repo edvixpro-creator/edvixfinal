@@ -47,9 +47,11 @@ function PayslipModal({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/teacher/payslips").then(r => r.json()).then((d: PayslipData) => {
+    fetch("/api/teacher/payslips").then(async r => {
+      if (!r.ok) { setLoading(false); return; }
+      const d: PayslipData = await r.json();
       setData(d);
-      if (d.payslips.length > 0) setSelected(d.payslips[0]);
+      if (d.payslips?.length > 0) setSelected(d.payslips[0]);
       setLoading(false);
     }).catch(() => setLoading(false));
   }, []);

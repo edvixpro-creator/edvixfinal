@@ -241,7 +241,19 @@ router.get("/teacher/classes", async (req, res): Promise<void> => {
 
 router.get("/teacher/payslips", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
-  if (!ctx.staffId || !ctx.schoolId) { res.status(403).json({ error: "Forbidden" }); return; }
+  if (!ctx.schoolId) { res.status(403).json({ error: "Forbidden" }); return; }
+
+  // Resolve staffId — may be null if membership.linkedStaffId wasn't set
+  let staffId = ctx.staffId;
+  if (!staffId && ctx.user?.email) {
+    const [s] = await db
+      .select({ id: staffTable.id })
+      .from(staffTable)
+      .where(and(eq(staffTable.schoolId, ctx.schoolId), eq(staffTable.email, ctx.user.email)))
+      .limit(1);
+    staffId = s?.id ?? null;
+  }
+  if (!staffId) { res.status(403).json({ error: "No linked staff record" }); return; }
 
   const [school] = await db
     .select({ name: schoolsTable.name, logoUrl: schoolsTable.logoUrl, address: schoolsTable.address })
@@ -257,19 +269,19 @@ router.get("/teacher/payslips", async (req, res): Promise<void> => {
       employeeId: staffTable.employeeId,
     })
     .from(staffTable)
-    .where(eq(staffTable.id, ctx.staffId));
+    .where(eq(staffTable.id, staffId));
 
   const [salaryStructure] = await db
     .select()
     .from(salaryStructuresTable)
-    .where(and(eq(salaryStructuresTable.staffId, ctx.staffId), eq(salaryStructuresTable.isActive, true)))
+    .where(and(eq(salaryStructuresTable.staffId, staffId), eq(salaryStructuresTable.isActive, true)))
     .orderBy(desc(salaryStructuresTable.createdAt))
     .limit(1);
 
   const payslips = await db
     .select()
     .from(payrollRecordsTable)
-    .where(and(eq(payrollRecordsTable.staffId, ctx.staffId), eq(payrollRecordsTable.schoolId, ctx.schoolId)))
+    .where(and(eq(payrollRecordsTable.staffId, staffId), eq(payrollRecordsTable.schoolId, ctx.schoolId)))
     .orderBy(desc(payrollRecordsTable.month));
 
   res.json({ school, staff: staffRow, salaryStructure: salaryStructure ?? null, payslips });
