@@ -3,6 +3,7 @@ import { eq, and, inArray, desc } from "drizzle-orm";
 import {
   db,
   staffTable,
+  staffAttendanceTable,
   studentsTable,
   classesTable,
   subjectsTable,
@@ -62,6 +63,23 @@ async function staffFullName(staffId: string): Promise<string> {
 async function staffPhotoUrl(staffId: string): Promise<string | null> {
   const [s] = await db.select({ photoUrl: staffTable.photoUrl }).from(staffTable).where(eq(staffTable.id, staffId));
   return s?.photoUrl ?? null;
+}
+
+async function staffAssessmentScore(staffId: string): Promise<{ score: number; grade: string }> {
+  const records = await db
+    .select({ status: staffAttendanceTable.status })
+    .from(staffAttendanceTable)
+    .where(eq(staffAttendanceTable.staffId, staffId));
+  const considered = records.filter(r => !["holiday"].includes(r.status));
+  if (considered.length === 0) return { score: 100, grade: "A+" };
+  const points = considered.reduce((sum, r) => {
+    if (r.status === "present") return sum + 1;
+    if (r.status === "late" || r.status === "halfday") return sum + 0.7;
+    return sum; // absent, leave = 0
+  }, 0);
+  const score = Math.round((points / considered.length) * 100);
+  const grade = score >= 90 ? "A+" : score >= 80 ? "A" : score >= 70 ? "B+" : score >= 60 ? "B" : "C";
+  return { score, grade };
 }
 
 async function serializeTimetableRows(
@@ -197,10 +215,13 @@ router.get("/teacher/summary", async (req, res): Promise<void> => {
         )
         .orderBy(timetableTable.startTime)
     : [];
+  const assessment = ctx.staffId ? await staffAssessmentScore(ctx.staffId) : { score: 100, grade: "A+" };
   res.json(
     GetTeacherSummaryResponse.parse({
       teacherName: ctx.staffId ? await staffFullName(ctx.staffId) : "Teacher",
       photoUrl: ctx.staffId ? await staffPhotoUrl(ctx.staffId) : null,
+      assessmentScore: assessment.score,
+      assessmentGrade: assessment.grade,
       classCount: classes.length,
       studentCount,
       todayTimetable: await serializeTimetableRows(ttRows),

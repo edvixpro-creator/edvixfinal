@@ -3530,6 +3530,8 @@ export const SendMessageBody = zod.object({
 export const GetTeacherSummaryResponse = zod.object({
   "teacherName": zod.string(),
   "photoUrl": zod.string().nullish(),
+  "assessmentScore": zod.number().nullish(),
+  "assessmentGrade": zod.string().nullish(),
   "classCount": zod.number(),
   "studentCount": zod.number(),
   "todayTimetable": zod.array(zod.object({

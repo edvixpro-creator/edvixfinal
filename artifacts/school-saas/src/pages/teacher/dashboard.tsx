@@ -273,10 +273,16 @@ export default function TeacherDashboard() {
                   firstName[0]?.toUpperCase()
                 )}
               </div>
-              {/* XP badge */}
-              <div className="text-right bg-white/80 backdrop-blur-sm rounded-xl px-2 py-1">
-                <p className="text-xl font-black text-violet-600">{s.classCount * 400 || 2400} XP</p>
-                <p className="text-[10px] text-slate-400 font-medium">Teaching Points</p>
+              {/* Assessment badge */}
+              <div className="text-right bg-white/90 backdrop-blur-sm rounded-xl px-3 py-1.5 shadow-sm">
+                <div className="flex items-baseline gap-1.5 justify-end">
+                  <p className="text-xl font-black text-violet-600">{s.assessmentScore ?? 100}%</p>
+                  <span className="text-xs font-black px-1.5 py-0.5 rounded-lg text-white"
+                    style={{ background: (s.assessmentScore ?? 100) >= 90 ? "#16a34a" : (s.assessmentScore ?? 100) >= 70 ? "#d97706" : "#dc2626" }}>
+                    {s.assessmentGrade ?? "A+"}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-500 font-medium">Teacher Assessment</p>
               </div>
             </div>
           </div>
