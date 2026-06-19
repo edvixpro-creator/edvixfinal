@@ -117,6 +117,9 @@ export default function StudentAttendancePage() {
     const ch = new BroadcastChannel("attendance_updates");
     ch.onmessage = (e) => {
       if (e.data?.type !== "attendance_saved") return;
+      /* Clear local overrides so fresh DB data seeds without stale values blocking it */
+      setOverrides({});
+      setNotes({});
       /* Invalidate ALL roster queries so any class/date the admin has open refreshes */
       qc.invalidateQueries({ queryKey: ["/api/attendance"], exact: false });
     };
@@ -129,7 +132,7 @@ export default function StudentAttendancePage() {
   const singleQueryKey = getGetAttendanceRosterQueryKey({ classId, date });
   const { data: singleRoster, isLoading: singleLoading } = useGetAttendanceRoster(
     { classId, date },
-    { query: { enabled: !!classId && !isAll, queryKey: singleQueryKey } },
+    { query: { enabled: !!classId && !isAll, queryKey: singleQueryKey, refetchInterval: 5000 } },
   );
 
   /* ── All-classes mode: parallel queries ── */
@@ -137,6 +140,7 @@ export default function StudentAttendancePage() {
     queries: (isAll && classes ? classes : []).map((cls) => ({
       queryKey: getGetAttendanceRosterQueryKey({ classId: cls.id, date }),
       queryFn: () => getAttendanceRoster({ classId: cls.id, date }),
+      refetchInterval: 5000,
     })),
   });
   const allLoading = isAll && allClassesResults.some(r => r.isLoading);
@@ -165,21 +169,19 @@ export default function StudentAttendancePage() {
   /* Stable key that changes when the DB-returned statuses change (e.g. after save + refetch) */
   const entriesKey = entries.map(e => `${e.studentId}:${e.status}`).join("|");
 
-  /* Pre-fill overrides from loaded data — re-runs whenever fetched statuses change */
+  /* Pre-fill overrides from loaded data — re-runs whenever fetched statuses change.
+     Always takes the DB value so external updates (e.g. teacher save) are reflected. */
   useEffect(() => {
     if (!entries.length) return;
     const valid = Object.values(S) as string[];
-    setOverrides(prev => {
+    setOverrides(() => {
       const next: Record<string, Status> = {};
       for (const e of entries) {
-        /* Keep any unsaved user change; otherwise seed from DB */
-        next[e.studentId] = (e.studentId in prev)
-          ? prev[e.studentId]
-          : (valid.includes(e.status) ? (e.status as Status) : S.present);
+        next[e.studentId] = valid.includes(e.status) ? (e.status as Status) : S.present;
       }
       return next;
     });
-  // entriesKey captures studentId+status so effect fires when data refreshes after save
+  // entriesKey captures studentId+status so effect only fires when DB data actually changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entriesKey]);
 
