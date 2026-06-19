@@ -165,13 +165,16 @@ router.get("/students", requireRole("school_admin", "teacher"), async (req, res)
 
   // Teachers may only see students in their assigned classes
   if (ctx.role === "teacher" && ctx.staffId) {
-    const homeroomRows = await db
+    const classRows = await db
       .select({ id: classesTable.id })
       .from(classesTable)
       .where(
         and(
           eq(classesTable.schoolId, ctx.schoolId!),
-          eq(classesTable.classTeacherId, ctx.staffId),
+          or(
+            eq(classesTable.classTeacherId, ctx.staffId),
+            eq(classesTable.inchargeId, ctx.staffId),
+          ),
         ),
       );
     const timetableRows = await db
@@ -185,7 +188,7 @@ router.get("/students", requireRole("school_admin", "teacher"), async (req, res)
       );
     const teacherClassIds = [
       ...new Set([
-        ...homeroomRows.map((r) => r.id),
+        ...classRows.map((r) => r.id),
         ...(timetableRows.map((r) => r.classId).filter(Boolean) as string[]),
       ]),
     ];
