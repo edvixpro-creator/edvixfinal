@@ -87,6 +87,7 @@ export default function StaffLeavePage() {
       });
       if (!res.ok) throw new Error();
       await qc.invalidateQueries({ queryKey: QUERY_KEY });
+      new BroadcastChannel("leave_requests").postMessage({ type: "leave_status_changed" });
       toast({ title: `Leave ${status}`, description: `The leave request has been ${status}.` });
       setReviewId(null);
       setReviewNote("");

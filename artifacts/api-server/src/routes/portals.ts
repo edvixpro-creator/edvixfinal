@@ -273,14 +273,58 @@ router.post("/teacher/leave-apply", async (req, res): Promise<void> => {
 router.get("/teacher/leave-quota", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   if (!ctx.schoolId) { res.status(403).json({ error: "Forbidden" }); return; }
+
+  // Fetch configured leave types
   const [row] = await db.select().from(hrSettingsTable)
     .where(and(eq(hrSettingsTable.schoolId, ctx.schoolId), eq(hrSettingsTable.section, "leave")));
   let types: any[] = [];
-  if (row) {
-    try { const d = JSON.parse(row.data); types = d.types ?? []; } catch {}
-  }
-  const totalQuota = types.filter((t: any) => t.enabled).reduce((s: number, t: any) => s + (Number(t.quota) || 0), 0);
-  res.json({ types, totalQuota: totalQuota || null });
+  if (row) { try { const d = JSON.parse(row.data); types = d.types ?? []; } catch {} }
+
+  // Count approved days used this calendar year per type for this staff member
+  const usedRows = ctx.staffId ? (await db.execute(
+    sql`SELECT leave_type, SUM(EXTRACT(DAY FROM (to_date - from_date)) + 1)::int AS used_days
+        FROM staff_leave_applications
+        WHERE staff_id = ${ctx.staffId}
+          AND school_id = ${ctx.schoolId}
+          AND status = 'approved'
+          AND EXTRACT(YEAR FROM from_date) = EXTRACT(YEAR FROM CURRENT_DATE)
+        GROUP BY leave_type`
+  ) as any) : { rows: [] };
+  const usedMap: Record<string, number> = {};
+  for (const r of (usedRows.rows ?? usedRows)) usedMap[r.leave_type] = Number(r.used_days) || 0;
+
+  const enabledTypes = types.filter((t: any) => t.enabled);
+  const typesWithRemaining = enabledTypes.map((t: any) => ({
+    key: t.key, label: t.label, quota: Number(t.quota) || 0,
+    used: usedMap[t.key] ?? 0,
+    remaining: Math.max(0, (Number(t.quota) || 0) - (usedMap[t.key] ?? 0)),
+  }));
+  const totalQuota = enabledTypes.reduce((s: number, t: any) => s + (Number(t.quota) || 0), 0);
+  const totalUsed  = typesWithRemaining.reduce((s: number, t: any) => s + t.used, 0);
+  const totalRemaining = Math.max(0, totalQuota - totalUsed);
+
+  res.json({ types: typesWithRemaining, totalQuota: totalQuota || null, totalUsed, totalRemaining });
+});
+
+router.get("/teacher/my-leaves", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  if (!ctx.schoolId || !ctx.staffId) { res.status(403).json({ error: "Forbidden" }); return; }
+  const rows = await db.execute(
+    sql`SELECT id, leave_type, from_date, to_date, reason, status, admin_note, created_at
+        FROM staff_leave_applications
+        WHERE staff_id = ${ctx.staffId} AND school_id = ${ctx.schoolId}
+        ORDER BY created_at DESC`
+  ) as any;
+  res.json((rows.rows ?? rows).map((r: any) => ({
+    id: r.id,
+    leaveType: r.leave_type,
+    fromDate: r.from_date?.toISOString?.()?.slice(0, 10) ?? String(r.from_date).slice(0, 10),
+    toDate:   r.to_date?.toISOString?.()?.slice(0, 10)   ?? String(r.to_date).slice(0, 10),
+    reason: r.reason ?? "",
+    status: r.status,
+    adminNote: r.admin_note ?? "",
+    appliedAt: r.created_at?.toISOString?.()?.slice(0, 10) ?? String(r.created_at).slice(0, 10),
+  })));
 });
 
 router.get("/teacher/payslips", async (req, res): Promise<void> => {

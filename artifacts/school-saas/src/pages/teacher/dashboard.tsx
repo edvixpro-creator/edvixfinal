@@ -226,11 +226,37 @@ export default function TeacherDashboard() {
   const [classTab, setClassTab] = useState("All");
   const [payslipOpen, setPayslipOpen] = useState(false);
   const [ptmCount, setPtmCount] = useState(0);
+  type LeaveTypeInfo = { key: string; label: string; quota: number; used: number; remaining: number };
+  type MyLeave = { id: string; leaveType: string; fromDate: string; toDate: string; reason: string; status: string; adminNote: string; appliedAt: string };
   const [leaveQuota, setLeaveQuota] = useState(15);
-  const [leaveTypes, setLeaveTypes] = useState<{key:string;label:string;quota:number}[]>([]);
+  const [leaveRemaining, setLeaveRemaining] = useState<number | null>(null);
+  const [leaveTypes, setLeaveTypes] = useState<LeaveTypeInfo[]>([]);
   const [leaveApplyOpen, setLeaveApplyOpen] = useState(false);
+  const [leaveModalTab, setLeaveModalTab] = useState<"apply"|"history">("apply");
   const [leaveForm, setLeaveForm] = useState({ leaveType: "", fromDate: "", toDate: "", reason: "" });
   const [leaveSubmitting, setLeaveSubmitting] = useState(false);
+  const [myLeaves, setMyLeaves] = useState<MyLeave[]>([]);
+  const [leavesLoading, setLeavesLoading] = useState(false);
+
+  const fetchLeaveQuota = useCallback(() => {
+    fetch("/api/teacher/leave-quota")
+      .then(r => r.ok ? r.json() : {})
+      .then((data: any) => {
+        if (data?.totalQuota) setLeaveQuota(Number(data.totalQuota));
+        if (data?.totalRemaining != null) setLeaveRemaining(Number(data.totalRemaining));
+        if (Array.isArray(data?.types)) setLeaveTypes(data.types);
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchMyLeaves = useCallback(() => {
+    setLeavesLoading(true);
+    fetch("/api/teacher/my-leaves")
+      .then(r => r.ok ? r.json() : [])
+      .then((data: any) => setMyLeaves(Array.isArray(data) ? data : []))
+      .catch(() => {})
+      .finally(() => setLeavesLoading(false));
+  }, []);
 
   useEffect(() => {
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -241,14 +267,20 @@ export default function TeacherDashboard() {
         setPtmCount(sessions.filter(p => p.date && p.date >= todayStr && p.status !== "cancelled").length);
       })
       .catch(() => {});
-    fetch("/api/teacher/leave-quota")
-      .then(r => r.ok ? r.json() : {})
-      .then((data: any) => {
-        if (data?.totalQuota) setLeaveQuota(Number(data.totalQuota));
-        if (Array.isArray(data?.types)) setLeaveTypes(data.types.filter((t: any) => t.enabled));
-      })
-      .catch(() => {});
-  }, []);
+    fetchLeaveQuota();
+  }, [fetchLeaveQuota]);
+
+  /* Refresh history when modal opens on history tab */
+  useEffect(() => {
+    if (leaveApplyOpen && leaveModalTab === "history") fetchMyLeaves();
+  }, [leaveApplyOpen, leaveModalTab, fetchMyLeaves]);
+
+  /* Listen for admin approval → refresh quota */
+  useEffect(() => {
+    const ch = new BroadcastChannel("leave_requests");
+    ch.onmessage = (e) => { if (e.data?.type === "leave_status_changed") fetchLeaveQuota(); };
+    return () => ch.close();
+  }, [fetchLeaveQuota]);
 
   const handleLeaveSubmit = useCallback(async () => {
     if (!leaveForm.leaveType || !leaveForm.fromDate || !leaveForm.toDate) return;
@@ -544,8 +576,10 @@ export default function TeacherDashboard() {
               </div>
               <div className="w-px h-7 bg-slate-100 shrink-0" />
               <div className="text-center">
-                <p className="text-lg font-black text-slate-800">{leaveQuota}<span className="text-xs font-bold text-slate-500">d</span></p>
-                <p className="text-[10px] text-slate-400 font-medium">Leave Quota</p>
+                <p className="text-lg font-black text-slate-800">
+                  {leaveRemaining ?? leaveQuota}<span className="text-xs font-bold text-slate-500">d</span>
+                </p>
+                <p className="text-[10px] text-slate-400 font-medium">Leave Left</p>
               </div>
             </div>
           </div>
@@ -708,105 +742,168 @@ export default function TeacherDashboard() {
       </div>
       {payslipOpen && <PayslipModal onClose={() => setPayslipOpen(false)} />}
 
-      {/* ── Leave Apply Modal ── */}
+      {/* ── Leave Modal ── */}
       {leaveApplyOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col max-h-[90vh]">
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">Apply for Leave</h2>
-                <p className="text-xs text-gray-400 mt-0.5">Submit your leave request for approval</p>
+                <h2 className="text-lg font-bold text-gray-900">Leave</h2>
+                {leaveTypes.length > 0 && (
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    {leaveTypes.reduce((s, t) => s + t.remaining, 0)}d remaining of {leaveTypes.reduce((s, t) => s + t.quota, 0)}d total
+                  </p>
+                )}
               </div>
               <button onClick={() => setLeaveApplyOpen(false)} className="p-2 rounded-lg hover:bg-gray-100 transition-colors">
                 <X size={16} className="text-gray-500" />
               </button>
             </div>
 
-            {/* Form */}
-            <div className="px-6 py-5 space-y-4">
-              {/* Leave Type */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Leave Type</label>
-                <select
-                  value={leaveForm.leaveType}
-                  onChange={e => setLeaveForm(f => ({ ...f, leaveType: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400 bg-white"
-                >
-                  <option value="">Select leave type…</option>
-                  {(leaveTypes.length > 0 ? leaveTypes : [
-                    { key: "casual", label: "Casual Leave", quota: 12 },
-                    { key: "sick", label: "Sick Leave", quota: 10 },
-                    { key: "annual", label: "Annual Leave", quota: 21 },
-                  ]).map(t => (
-                    <option key={t.key} value={t.key}>{t.label} ({t.quota}d/yr)</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Date range */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">From Date</label>
-                  <input
-                    type="date"
-                    value={leaveForm.fromDate}
-                    onChange={e => setLeaveForm(f => ({ ...f, fromDate: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">To Date</label>
-                  <input
-                    type="date"
-                    value={leaveForm.toDate}
-                    min={leaveForm.fromDate}
-                    onChange={e => setLeaveForm(f => ({ ...f, toDate: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                  />
-                </div>
-              </div>
-
-              {/* Days count badge */}
-              {leaveForm.fromDate && leaveForm.toDate && leaveForm.toDate >= leaveForm.fromDate && (
-                <div className="bg-violet-50 border border-violet-100 rounded-xl px-4 py-2.5 flex items-center justify-between">
-                  <span className="text-xs text-violet-600 font-medium">Duration</span>
-                  <span className="text-sm font-bold text-violet-700">
-                    {Math.round((new Date(leaveForm.toDate).getTime() - new Date(leaveForm.fromDate).getTime()) / 86400000) + 1} day(s)
-                  </span>
-                </div>
-              )}
-
-              {/* Reason */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Reason <span className="text-gray-400 font-normal">(optional)</span></label>
-                <textarea
-                  rows={3}
-                  value={leaveForm.reason}
-                  onChange={e => setLeaveForm(f => ({ ...f, reason: e.target.value }))}
-                  placeholder="Briefly describe the reason for leave…"
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400 resize-none"
-                />
-              </div>
+            {/* Tabs */}
+            <div className="flex gap-1 bg-gray-100 mx-6 mt-4 p-1 rounded-xl shrink-0">
+              {(["apply", "history"] as const).map(t => (
+                <button key={t} onClick={() => setLeaveModalTab(t)}
+                  className={`flex-1 py-1.5 rounded-lg text-sm font-medium transition-all ${leaveModalTab === t ? "bg-white shadow text-violet-700" : "text-gray-500 hover:text-gray-700"}`}>
+                  {t === "apply" ? "Apply" : "My History"}
+                </button>
+              ))}
             </div>
 
-            {/* Footer */}
-            <div className="px-6 pb-5 flex gap-3">
-              <button
-                onClick={() => setLeaveApplyOpen(false)}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleLeaveSubmit}
-                disabled={leaveSubmitting || !leaveForm.leaveType || !leaveForm.fromDate || !leaveForm.toDate}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}
-              >
-                {leaveSubmitting ? "Submitting…" : "Submit Application"}
-              </button>
-            </div>
+            {/* Tab: Apply */}
+            {leaveModalTab === "apply" && (
+              <>
+                <div className="px-6 py-5 space-y-4 overflow-y-auto">
+                  {/* Quota breakdown */}
+                  {leaveTypes.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2">
+                      {leaveTypes.map(t => (
+                        <div key={t.key} className="bg-gray-50 rounded-xl px-3 py-2 flex items-center justify-between">
+                          <span className="text-xs text-gray-500 truncate">{t.label}</span>
+                          <span className={`text-xs font-bold ml-2 ${t.remaining === 0 ? "text-red-500" : "text-violet-700"}`}>
+                            {t.remaining}/{t.quota}d
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Leave Type */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">Leave Type</label>
+                    <select
+                      value={leaveForm.leaveType}
+                      onChange={e => setLeaveForm(f => ({ ...f, leaveType: e.target.value }))}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400 bg-white"
+                    >
+                      <option value="">Select leave type…</option>
+                      {(leaveTypes.length > 0 ? leaveTypes : [
+                        { key: "casual", label: "Casual Leave", quota: 12, remaining: 12 },
+                        { key: "sick",   label: "Sick Leave",   quota: 10, remaining: 10 },
+                        { key: "annual", label: "Annual Leave", quota: 21, remaining: 21 },
+                      ]).map(t => (
+                        <option key={t.key} value={t.key}>{t.label} ({t.remaining}d left)</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Date range */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">From Date</label>
+                      <input type="date" value={leaveForm.fromDate}
+                        onChange={e => setLeaveForm(f => ({ ...f, fromDate: e.target.value }))}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">To Date</label>
+                      <input type="date" value={leaveForm.toDate} min={leaveForm.fromDate}
+                        onChange={e => setLeaveForm(f => ({ ...f, toDate: e.target.value }))}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400" />
+                    </div>
+                  </div>
+
+                  {leaveForm.fromDate && leaveForm.toDate && leaveForm.toDate >= leaveForm.fromDate && (
+                    <div className="bg-violet-50 border border-violet-100 rounded-xl px-4 py-2.5 flex items-center justify-between">
+                      <span className="text-xs text-violet-600 font-medium">Duration</span>
+                      <span className="text-sm font-bold text-violet-700">
+                        {Math.round((new Date(leaveForm.toDate).getTime() - new Date(leaveForm.fromDate).getTime()) / 86400000) + 1} day(s)
+                      </span>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">Reason <span className="text-gray-400 font-normal">(optional)</span></label>
+                    <textarea rows={3} value={leaveForm.reason}
+                      onChange={e => setLeaveForm(f => ({ ...f, reason: e.target.value }))}
+                      placeholder="Briefly describe the reason for leave…"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400 resize-none" />
+                  </div>
+                </div>
+
+                <div className="px-6 pb-5 flex gap-3 shrink-0">
+                  <button onClick={() => setLeaveApplyOpen(false)}
+                    className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+                    Cancel
+                  </button>
+                  <button onClick={handleLeaveSubmit}
+                    disabled={leaveSubmitting || !leaveForm.leaveType || !leaveForm.fromDate || !leaveForm.toDate}
+                    className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors disabled:opacity-50"
+                    style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}>
+                    {leaveSubmitting ? "Submitting…" : "Submit Application"}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* Tab: History */}
+            {leaveModalTab === "history" && (
+              <div className="px-6 py-4 overflow-y-auto flex-1">
+                {leavesLoading && (
+                  <div className="py-10 text-center text-gray-400">
+                    <div className="animate-spin w-6 h-6 border-2 border-violet-400 border-t-transparent rounded-full mx-auto mb-2" />
+                    Loading history…
+                  </div>
+                )}
+                {!leavesLoading && myLeaves.length === 0 && (
+                  <div className="py-10 text-center text-gray-400">
+                    <FileText size={32} className="mx-auto mb-2 opacity-30" />
+                    <p className="text-sm">No leave applications yet</p>
+                  </div>
+                )}
+                <div className="space-y-3">
+                  {myLeaves.map(lv => {
+                    const days = Math.round((new Date(lv.toDate).getTime() - new Date(lv.fromDate).getTime()) / 86400000) + 1;
+                    const statusCfg = {
+                      pending:  { label: "Pending",  cls: "bg-yellow-50 text-yellow-700 border-yellow-200" },
+                      approved: { label: "Approved", cls: "bg-green-50 text-green-700 border-green-200" },
+                      rejected: { label: "Rejected", cls: "bg-red-50 text-red-700 border-red-200" },
+                    }[lv.status as "pending"|"approved"|"rejected"] ?? { label: lv.status, cls: "bg-gray-100 text-gray-600 border-gray-200" };
+                    const typeLabel: Record<string,string> = { casual:"Casual", sick:"Sick", annual:"Annual", maternity:"Maternity", paternity:"Paternity" };
+                    return (
+                      <div key={lv.id} className="bg-gray-50 rounded-xl p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold text-gray-800 text-sm">{typeLabel[lv.leaveType] ?? lv.leaveType} Leave</span>
+                              <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${statusCfg.cls}`}>{statusCfg.label}</span>
+                            </div>
+                            <div className="text-xs text-gray-500 mt-1">{lv.fromDate} → {lv.toDate} · {days} day{days !== 1 ? "s" : ""}</div>
+                            {lv.reason && <div className="text-xs text-gray-400 mt-0.5 truncate">{lv.reason}</div>}
+                            {lv.adminNote && <div className="text-xs text-amber-600 mt-1">Admin: {lv.adminNote}</div>}
+                          </div>
+                          <div className="text-xs text-gray-400 shrink-0 text-right">
+                            <div>Applied</div>
+                            <div className="font-medium text-gray-500">{lv.appliedAt}</div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
