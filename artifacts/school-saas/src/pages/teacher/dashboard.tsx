@@ -260,6 +260,7 @@ export default function TeacherDashboard() {
         body: JSON.stringify(leaveForm),
       });
       if (!res.ok) throw new Error();
+      new BroadcastChannel("leave_requests").postMessage({ type: "leave_applied" });
       toast({ title: "Leave application submitted", description: "Your request has been sent for approval." });
       setLeaveApplyOpen(false);
       setLeaveForm({ leaveType: "", fromDate: "", toDate: "", reason: "" });

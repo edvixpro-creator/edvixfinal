@@ -951,6 +951,50 @@ router.put("/hr-settings/:section", requireRole("school_admin"), async (req, res
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// HR LEAVE REQUESTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+router.get("/hr/leave-requests", requireRole("school_admin"), async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const rows = await db.execute(sql`
+    SELECT
+      la.id, la.staff_id, la.leave_type, la.from_date, la.to_date,
+      la.reason, la.status, la.admin_note, la.created_at,
+      s.first_name, s.last_name, s.designation
+    FROM staff_leave_applications la
+    JOIN staff s ON s.id = la.staff_id
+    WHERE la.school_id = ${ctx.schoolId}
+    ORDER BY la.created_at DESC
+  `);
+  res.json((rows as any[]).map((r: any) => ({
+    id: r.id,
+    staffId: r.staff_id,
+    staffName: `${r.first_name} ${r.last_name}`,
+    designation: r.designation ?? "",
+    leaveType: r.leave_type,
+    fromDate: r.from_date?.toISOString?.()?.slice(0, 10) ?? r.from_date,
+    toDate: r.to_date?.toISOString?.()?.slice(0, 10) ?? r.to_date,
+    reason: r.reason ?? "",
+    status: r.status,
+    adminNote: r.admin_note ?? "",
+    appliedAt: r.created_at?.toISOString?.()?.slice(0, 10) ?? r.created_at,
+  })));
+});
+
+router.patch("/hr/leave-requests/:id", requireRole("school_admin"), async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { id } = req.params;
+  const { status, adminNote } = req.body ?? {};
+  if (!["approved", "rejected"].includes(status)) { res.status(400).json({ error: "status must be approved or rejected" }); return; }
+  await db.execute(sql`
+    UPDATE staff_leave_applications
+    SET status = ${status}, admin_note = ${adminNote ?? null}, updated_at = now()
+    WHERE id = ${id} AND school_id = ${ctx.schoolId}
+  `);
+  res.json({ ok: true });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // MODULE VISIBILITY
 // ─────────────────────────────────────────────────────────────────────────────
 
