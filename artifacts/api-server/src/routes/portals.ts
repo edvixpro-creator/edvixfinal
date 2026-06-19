@@ -59,6 +59,11 @@ async function staffFullName(staffId: string): Promise<string> {
   return s ? `${s.firstName} ${s.lastName}` : "Teacher";
 }
 
+async function staffPhotoUrl(staffId: string): Promise<string | null> {
+  const [s] = await db.select({ photoUrl: staffTable.photoUrl }).from(staffTable).where(eq(staffTable.id, staffId));
+  return s?.photoUrl ?? null;
+}
+
 async function serializeTimetableRows(
   rows: (typeof timetableTable.$inferSelect)[],
 ) {
@@ -195,6 +200,7 @@ router.get("/teacher/summary", async (req, res): Promise<void> => {
   res.json(
     GetTeacherSummaryResponse.parse({
       teacherName: ctx.staffId ? await staffFullName(ctx.staffId) : "Teacher",
+      photoUrl: ctx.staffId ? await staffPhotoUrl(ctx.staffId) : null,
       classCount: classes.length,
       studentCount,
       todayTimetable: await serializeTimetableRows(ttRows),

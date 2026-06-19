@@ -264,9 +264,13 @@ export default function TeacherDashboard() {
           {/* Avatar overlapping the band */}
           <div className="px-5 pb-4">
             <div className="-mt-8 mb-3 flex items-end justify-between">
-              <div className="w-16 h-16 rounded-2xl border-4 border-white shadow-md flex items-center justify-center text-2xl font-black text-white shrink-0"
+              <div className="w-16 h-16 rounded-2xl border-4 border-white shadow-md shrink-0 overflow-hidden flex items-center justify-center text-2xl font-black text-white"
                 style={{ background: "linear-gradient(135deg, #6d28d9, #7c3aed)" }}>
-                {firstName[0]?.toUpperCase()}
+                {s.photoUrl ? (
+                  <img src={s.photoUrl} alt={s.teacherName} className="w-full h-full object-cover" />
+                ) : (
+                  firstName[0]?.toUpperCase()
+                )}
               </div>
               {/* XP badge */}
               <div className="text-right">
