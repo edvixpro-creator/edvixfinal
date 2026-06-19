@@ -37,7 +37,7 @@ const STATUS_OPTIONS: { value: SaveAttendanceInputEntriesItemStatus; label: stri
   { value: "present", label: "Present", color: "bg-green-100 text-green-700" },
   { value: "absent", label: "Absent", color: "bg-red-100 text-red-700" },
   { value: "late", label: "Late", color: "bg-yellow-100 text-yellow-700" },
-  { value: "excused", label: "Excused", color: "bg-blue-100 text-blue-700" },
+  { value: "excused", label: "Leave", color: "bg-blue-100 text-blue-700" },
 ];
 
 function StatusBadge({ status }: { status: string }) {
