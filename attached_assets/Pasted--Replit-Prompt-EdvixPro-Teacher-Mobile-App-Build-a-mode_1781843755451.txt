@@ -1,0 +1,488 @@
+# Replit Prompt: EdvixPro Teacher Mobile App
+
+Build a modern, production-ready **Teacher Mobile App** for the EdvixPro School ERP. The app should help teachers manage daily academic and classroom activities directly from their mobile devices.
+
+---
+
+# Objective
+
+Create a dedicated Teacher App that allows teachers to:
+
+* Mark Attendance
+* Manage Homework
+* Enter Results
+* Track Student Performance
+* View Timetable
+* Manage Daily Diary
+* Handle PTM Meetings
+* Receive School Notifications
+* Access Student Information
+
+The design should be modern, clean, mobile-first, and optimized for daily use.
+
+---
+
+# Teacher Dashboard
+
+The dashboard should provide a complete overview of the teacher's day.
+
+## Dashboard Cards
+
+### My Classes
+
+Display:
+
+* Total Assigned Classes
+* Total Sections
+* Total Students
+
+---
+
+### Today's Attendance
+
+Display:
+
+* Present Students
+* Absent Students
+* Attendance Percentage
+
+Quick Action:
+
+```text
+Mark Attendance
+```
+
+---
+
+### Pending Homework Review
+
+Display:
+
+* Submitted Assignments
+* Pending Reviews
+
+Quick Action:
+
+```text
+Review Homework
+```
+
+---
+
+### Upcoming Exams
+
+Display:
+
+* Exam Name
+* Class
+* Date
+
+---
+
+### PTM Schedule
+
+Display:
+
+* Upcoming Parent Meetings
+* Today's PTM Appointments
+
+---
+
+### Notifications
+
+Show latest:
+
+* School Circulars
+* Administrative Messages
+* Event Announcements
+
+---
+
+# Quick Actions Section
+
+Large action buttons:
+
+```text
+Mark Attendance
+Assign Homework
+Daily Diary
+Enter Marks
+Student Performance
+Class Timetable
+```
+
+---
+
+# Attendance Module
+
+## Features
+
+### Mark Attendance
+
+Select:
+
+* Class
+* Section
+* Date
+
+Student List:
+
+```text
+Present
+Absent
+Late
+Leave
+```
+
+Bulk Actions:
+
+```text
+Mark All Present
+Mark All Absent
+```
+
+---
+
+### Attendance History
+
+View:
+
+* Daily Attendance
+* Monthly Attendance
+* Class Attendance Trends
+
+---
+
+### Attendance Analytics
+
+Charts:
+
+* Class Attendance %
+* Monthly Attendance Comparison
+* Student Attendance Ranking
+
+---
+
+# Homework Module
+
+## Assign Homework
+
+Fields:
+
+* Class
+* Section
+* Subject
+* Homework Title
+* Description
+* Due Date
+
+Attachments:
+
+* PDF
+* Images
+* Documents
+
+---
+
+## Homework Management
+
+Options:
+
+* Create
+* Edit
+* Delete
+* Publish
+
+---
+
+## Homework Tracking
+
+View:
+
+* Submitted
+* Pending
+* Late Submissions
+
+---
+
+# Daily Diary Module
+
+## Create Daily Diary
+
+Fields:
+
+* Class
+* Subject
+* Topics Covered
+* Activities Conducted
+* Teacher Remarks
+
+---
+
+## Diary History
+
+Filter by:
+
+* Class
+* Subject
+* Date
+
+---
+
+# Result Management Module
+
+## Marks Entry
+
+Select:
+
+* Exam
+* Class
+* Subject
+
+Enter:
+
+* Obtained Marks
+* Total Marks
+* Remarks
+
+---
+
+## Bulk Marks Upload
+
+Support:
+
+* Excel Import
+* Manual Entry
+
+---
+
+## Result Analytics
+
+Display:
+
+* Class Average
+* Highest Marks
+* Lowest Marks
+* Pass Percentage
+
+---
+
+# Student Performance Module
+
+## Student Profile
+
+Display:
+
+* Photo
+* Name
+* Roll Number
+* Class
+* Section
+
+---
+
+## Performance Overview
+
+Show:
+
+* Attendance
+* Homework Completion
+* Exam Performance
+* Behavior Rating
+
+---
+
+## Teacher Remarks
+
+Add:
+
+* Academic Remarks
+* Behavior Remarks
+* Improvement Notes
+
+---
+
+## Certificates
+
+Generate:
+
+* Best Performer
+* Most Improved Student
+* Attendance Certificate
+* Appreciation Certificate
+
+Printable PDF format.
+
+---
+
+# Class Timetable Module
+
+Display:
+
+* Daily View
+* Weekly View
+
+Information:
+
+* Subject
+* Time
+* Room
+* Class
+
+---
+
+# PTM Management Module
+
+## Parent Meetings
+
+Schedule:
+
+* Individual PTM
+* Full Class PTM
+
+---
+
+## Meeting Notes
+
+Store:
+
+* Discussion Points
+* Student Concerns
+* Parent Feedback
+* Action Items
+
+---
+
+# Leave Management
+
+Teachers can:
+
+* Apply Leave
+* View Leave Balance
+* Track Leave Status
+
+Types:
+
+* Casual Leave
+* Sick Leave
+* Annual Leave
+
+---
+
+# Notifications Module
+
+Receive:
+
+* School Announcements
+* Emergency Notices
+* Meeting Reminders
+* Exam Schedules
+* Administrative Messages
+
+---
+
+# Student Directory
+
+Search Students by:
+
+* Name
+* Roll Number
+* Class
+* Section
+
+View:
+
+* Profile
+* Attendance
+* Results
+* Contact Information
+
+---
+
+# Profile Module
+
+Display:
+
+* Teacher Photo
+* Employee ID
+* Designation
+* Department
+* Joining Date
+
+---
+
+## Profile Features
+
+* Update Profile Photo
+* Change Password
+* Update Contact Information
+
+---
+
+# Teacher Bottom Navigation
+
+```text
+Dashboard
+Attendance
+Homework
+Students
+Profile
+```
+
+---
+
+# Dashboard Layout
+
+```text
+------------------------------------------------
+Good Morning, Teacher
+------------------------------------------------
+
+[ My Classes ]
+[ Attendance Today ]
+
+[ Pending Homework ]
+[ Upcoming Exams ]
+
+------------------------------------------------
+Quick Actions
+------------------------------------------------
+
+[ Mark Attendance ]
+[ Assign Homework ]
+
+[ Daily Diary ]
+[ Enter Marks ]
+
+[ Performance ]
+[ Timetable ]
+
+------------------------------------------------
+Today's Schedule
+------------------------------------------------
+
+08:00 AM  Grade 5 Math
+09:00 AM  Grade 6 Science
+10:00 AM  Grade 7 English
+
+------------------------------------------------
+Recent Notifications
+------------------------------------------------
+```
+
+---
+
+# UI Requirements
+
+* Material 3 Design
+* Modern Figma-Style Interface
+* Light & Dark Mode
+* Mobile Responsive
+* Smooth Animations
+* Dashboard Analytics Cards
+* Charts & Graphs
+* Fast Loading
+* Offline Support
+* Clean Professional School Theme
+
+The app should feel like a premium teacher productivity platform, enabling teachers to complete all classroom and academic tasks from a single mobile application connected to the EdvixPro ERP.

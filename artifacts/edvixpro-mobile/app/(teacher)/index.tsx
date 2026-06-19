@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -16,6 +17,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { apiGet } from "@/utils/api";
 
+const G = "#10B981";
+const G2 = "#059669";
+
 interface Summary {
   activeStudents?: number;
   activeStaff?: number;
@@ -23,115 +27,229 @@ interface Summary {
   todayAttendanceRate?: number;
 }
 
-function StatCard({ icon, label, value, color }: { icon: any; label: string; value: string | number; color: string }) {
-  const colors = useColors();
-  return (
-    <View style={[statCardStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={[statCardStyles.iconWrap, { backgroundColor: color + "20" }]}>
-        <Ionicons name={icon} size={22} color={color} />
-      </View>
-      <Text style={[statCardStyles.value, { color: colors.foreground }]}>{value}</Text>
-      <Text style={[statCardStyles.label, { color: colors.mutedForeground }]}>{label}</Text>
-    </View>
-  );
+interface Circular {
+  id: string;
+  title: string;
+  createdAt?: string;
+  category?: string;
 }
 
-const statCardStyles = StyleSheet.create({
-  card: { flex: 1, borderRadius: 16, borderWidth: 1, padding: 16, alignItems: "center", gap: 6 },
-  iconWrap: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  value: { fontSize: 24, fontFamily: "Inter_700Bold" },
-  label: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center" },
-});
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+const QUICK_ACTIONS = [
+  { icon: "checkmark-circle", label: "Mark\nAttendance", color: G, route: "/(teacher)/attendance" },
+  { icon: "book-outline", label: "Homework", color: "#8B5CF6", route: "/(teacher)/homework" },
+  { icon: "document-text-outline", label: "Daily\nDiary", color: "#F59E0B", route: null },
+  { icon: "bar-chart-outline", label: "Enter\nMarks", color: "#EF4444", route: null },
+  { icon: "trending-up-outline", label: "Performance", color: "#3B82F6", route: null },
+  { icon: "people-outline", label: "Students", color: "#10B981", route: "/(teacher)/students" },
+];
 
 export default function TeacherDashboard() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
+  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 0) + 90;
+  const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
   const { data: summary, isLoading, refetch, isRefetching } = useQuery<Summary>({
     queryKey: ["school-summary"],
     queryFn: () => apiGet("/school/summary"),
   });
 
-  const greeting = () => {
-    const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 17) return "Good afternoon";
-    return "Good evening";
-  };
+  const { data: circulars = [] } = useQuery<Circular[]>({
+    queryKey: ["circulars"],
+    queryFn: () => apiGet("/circulars"),
+    retry: false,
+  });
 
-  const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 0) + 90;
+  const attPct = summary?.todayAttendanceRate != null
+    ? `${Math.round(summary.todayAttendanceRate)}%`
+    : "—";
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{ paddingTop: topPad + 20, paddingBottom: botPad, paddingHorizontal: 20 }}
+      contentContainerStyle={{ paddingBottom: botPad }}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={G} />}
     >
-      {/* Header */}
-      <View style={{ marginBottom: 24 }}>
-        <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: colors.mutedForeground }}>{today}</Text>
-        <Text style={{ fontSize: 26, fontFamily: "Inter_700Bold", color: colors.foreground, marginTop: 2 }}>
-          {greeting()}, {user?.firstName || "Teacher"} 👋
-        </Text>
-      </View>
-
-      {/* Role badge */}
-      <View style={[roleBadge.wrap, { backgroundColor: "#10B98120", borderColor: "#10B98140" }]}>
-        <Ionicons name="book" size={14} color="#10B981" />
-        <Text style={[roleBadge.text, { color: "#059669" }]}>Teacher Portal</Text>
-      </View>
-
-      {/* Stats */}
-      <Text style={{ fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.foreground, marginBottom: 12, marginTop: 24 }}>
-        School Overview
-      </Text>
-
-      {isLoading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginVertical: 32 }} />
-      ) : (
-        <View style={{ flexDirection: "row", gap: 10, marginBottom: 24 }}>
-          <StatCard icon="people" label="Students" value={summary?.activeStudents ?? "—"} color={colors.primary} />
-          <StatCard icon="business" label="Classes" value={summary?.classes ?? "—"} color="#10B981" />
-          <StatCard icon="person-add" label="Staff" value={summary?.activeStaff ?? "—"} color="#F59E0B" />
-        </View>
-      )}
-
-      {/* Quick actions */}
-      <Text style={{ fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.foreground, marginBottom: 12 }}>Quick Actions</Text>
-      <View style={{ gap: 10 }}>
-        {[
-          { icon: "checkmark-circle", label: "Mark Attendance", sub: "Record today's class attendance", color: "#10B981", tab: "attendance" },
-          { icon: "people", label: "View Students", sub: "Browse your students by class", color: colors.primary, tab: "students" },
-        ].map((a) => (
-          <View key={a.label} style={[actionCard.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[actionCard.icon, { backgroundColor: a.color + "15" }]}>
-              <Ionicons name={a.icon as any} size={24} color={a.color} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[actionCard.title, { color: colors.foreground }]}>{a.label}</Text>
-              <Text style={[actionCard.sub, { color: colors.mutedForeground }]}>{a.sub}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+      {/* Hero Header */}
+      <View style={[hero.wrap, { paddingTop: topPad + 20 }]}>
+        <View style={hero.inner}>
+          <Text style={hero.date}>{today}</Text>
+          <Text style={hero.title}>{greeting()}, {user?.firstName || "Teacher"} 👋</Text>
+          <View style={hero.badge}>
+            <Ionicons name="book" size={12} color="#FFF" />
+            <Text style={hero.badgeText}>Teacher Portal</Text>
           </View>
-        ))}
+        </View>
+      </View>
+
+      <View style={{ paddingHorizontal: 20 }}>
+        {/* Stats */}
+        <Text style={[sec.label, { color: colors.mutedForeground }]}>OVERVIEW</Text>
+        {isLoading ? (
+          <ActivityIndicator color={G} style={{ marginVertical: 24 }} />
+        ) : (
+          <View style={{ flexDirection: "row", gap: 10, marginBottom: 28 }}>
+            <StatCard icon="business" label="Classes" value={summary?.classes ?? "—"} color={G} bg={colors.card} border={colors.border} fg={colors.foreground} muted={colors.mutedForeground} />
+            <StatCard icon="people" label="Students" value={summary?.activeStudents ?? "—"} color="#3B82F6" bg={colors.card} border={colors.border} fg={colors.foreground} muted={colors.mutedForeground} />
+            <StatCard icon="checkmark-circle" label="Attendance" value={attPct} color="#F59E0B" bg={colors.card} border={colors.border} fg={colors.foreground} muted={colors.mutedForeground} />
+          </View>
+        )}
+
+        {/* Quick Actions */}
+        <Text style={[sec.label, { color: colors.mutedForeground }]}>QUICK ACTIONS</Text>
+        <View style={qa.grid}>
+          {QUICK_ACTIONS.map((a) => (
+            <Pressable
+              key={a.label}
+              onPress={() => a.route && router.navigate(a.route as any)}
+              style={({ pressed }) => [qa.btn, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.75 : 1 }]}
+            >
+              <View style={[qa.iconWrap, { backgroundColor: a.color + "18" }]}>
+                <Ionicons name={a.icon as any} size={26} color={a.color} />
+              </View>
+              <Text style={[qa.btnLabel, { color: colors.foreground }]}>{a.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {/* Today's Overview Cards */}
+        <Text style={[sec.label, { color: colors.mutedForeground, marginTop: 28 }]}>TODAY'S STATUS</Text>
+        <View style={{ gap: 10, marginBottom: 28 }}>
+          <OverviewCard
+            icon="checkmark-done-circle"
+            iconColor={G}
+            title="Attendance"
+            subtitle="Tap to mark today's attendance"
+            action="Mark Now"
+            onAction={() => router.navigate("/(teacher)/attendance")}
+            bg={colors.card}
+            border={colors.border}
+            fg={colors.foreground}
+            muted={colors.mutedForeground}
+          />
+          <OverviewCard
+            icon="book"
+            iconColor="#8B5CF6"
+            title="Homework"
+            subtitle="Assign or review homework"
+            action="Open"
+            onAction={() => router.navigate("/(teacher)/homework")}
+            bg={colors.card}
+            border={colors.border}
+            fg={colors.foreground}
+            muted={colors.mutedForeground}
+          />
+        </View>
+
+        {/* Recent Notifications */}
+        {circulars.length > 0 && (
+          <>
+            <Text style={[sec.label, { color: colors.mutedForeground }]}>RECENT NOTIFICATIONS</Text>
+            <View style={{ gap: 8, marginBottom: 24 }}>
+              {circulars.slice(0, 4).map((c) => (
+                <View key={c.id} style={[notif.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={[notif.dot, { backgroundColor: G }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[notif.title, { color: colors.foreground }]} numberOfLines={1}>{c.title}</Text>
+                    {c.createdAt && (
+                      <Text style={[notif.date, { color: colors.mutedForeground }]}>
+                        {new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      </Text>
+                    )}
+                  </View>
+                  <Ionicons name="chevron-forward" size={14} color={colors.mutedForeground} />
+                </View>
+              ))}
+            </View>
+          </>
+        )}
       </View>
     </ScrollView>
   );
 }
 
-const roleBadge = StyleSheet.create({
-  wrap: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1 },
-  text: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+function StatCard({ icon, label, value, color, bg, border, fg, muted }: any) {
+  return (
+    <View style={[stat.card, { backgroundColor: bg, borderColor: border }]}>
+      <View style={[stat.iconWrap, { backgroundColor: color + "18" }]}>
+        <Ionicons name={icon} size={20} color={color} />
+      </View>
+      <Text style={[stat.value, { color: fg }]}>{value}</Text>
+      <Text style={[stat.label, { color: muted }]}>{label}</Text>
+    </View>
+  );
+}
+
+function OverviewCard({ icon, iconColor, title, subtitle, action, onAction, bg, border, fg, muted }: any) {
+  return (
+    <View style={[ov.card, { backgroundColor: bg, borderColor: border }]}>
+      <View style={[ov.iconWrap, { backgroundColor: iconColor + "15" }]}>
+        <Ionicons name={icon} size={24} color={iconColor} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[ov.title, { color: fg }]}>{title}</Text>
+        <Text style={[ov.sub, { color: muted }]}>{subtitle}</Text>
+      </View>
+      <Pressable
+        onPress={onAction}
+        style={({ pressed }) => [ov.btn, { backgroundColor: iconColor, opacity: pressed ? 0.8 : 1 }]}
+      >
+        <Text style={ov.btnText}>{action}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const hero = StyleSheet.create({
+  wrap: { backgroundColor: G, paddingHorizontal: 20, paddingBottom: 28, marginBottom: 20 },
+  inner: { gap: 6 },
+  date: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#A7F3D0" },
+  title: { fontSize: 24, fontFamily: "Inter_700Bold", color: "#FFF" },
+  badge: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", backgroundColor: "#FFFFFF25", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 },
+  badgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: "#FFF" },
 });
 
-const actionCard = StyleSheet.create({
+const sec = StyleSheet.create({
+  label: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1, marginBottom: 12 },
+});
+
+const stat = StyleSheet.create({
+  card: { flex: 1, borderRadius: 16, borderWidth: 1, padding: 14, alignItems: "center", gap: 6 },
+  iconWrap: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  value: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  label: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center" },
+});
+
+const qa = StyleSheet.create({
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 8 },
+  btn: { width: "30.5%", borderRadius: 16, borderWidth: 1, padding: 14, alignItems: "center", gap: 8 },
+  iconWrap: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  btnLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", textAlign: "center" },
+});
+
+const ov = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 16, borderWidth: 1 },
-  icon: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  iconWrap: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 15, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
   sub: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  btn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
+  btnText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: "#FFF" },
+});
+
+const notif = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 14, borderWidth: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  title: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  date: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
 });
