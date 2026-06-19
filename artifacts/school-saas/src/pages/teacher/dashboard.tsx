@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { useModuleVisibility } from "@/contexts/module-visibility-context";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useToast } from "@/hooks/use-toast";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
@@ -221,10 +222,15 @@ export default function TeacherDashboard() {
     {},
     { query: { queryKey: getListExamsQueryKey() } },
   );
+  const { toast } = useToast();
   const [classTab, setClassTab] = useState("All");
   const [payslipOpen, setPayslipOpen] = useState(false);
   const [ptmCount, setPtmCount] = useState(0);
   const [leaveQuota, setLeaveQuota] = useState(15);
+  const [leaveTypes, setLeaveTypes] = useState<{key:string;label:string;quota:number}[]>([]);
+  const [leaveApplyOpen, setLeaveApplyOpen] = useState(false);
+  const [leaveForm, setLeaveForm] = useState({ leaveType: "", fromDate: "", toDate: "", reason: "" });
+  const [leaveSubmitting, setLeaveSubmitting] = useState(false);
 
   useEffect(() => {
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -237,9 +243,32 @@ export default function TeacherDashboard() {
       .catch(() => {});
     fetch("/api/teacher/leave-quota")
       .then(r => r.ok ? r.json() : {})
-      .then((data: any) => { if (data?.totalQuota) setLeaveQuota(Number(data.totalQuota)); })
+      .then((data: any) => {
+        if (data?.totalQuota) setLeaveQuota(Number(data.totalQuota));
+        if (Array.isArray(data?.types)) setLeaveTypes(data.types.filter((t: any) => t.enabled));
+      })
       .catch(() => {});
   }, []);
+
+  const handleLeaveSubmit = useCallback(async () => {
+    if (!leaveForm.leaveType || !leaveForm.fromDate || !leaveForm.toDate) return;
+    setLeaveSubmitting(true);
+    try {
+      const res = await fetch("/api/teacher/leave-apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(leaveForm),
+      });
+      if (!res.ok) throw new Error();
+      toast({ title: "Leave application submitted", description: "Your request has been sent for approval." });
+      setLeaveApplyOpen(false);
+      setLeaveForm({ leaveType: "", fromDate: "", toDate: "", reason: "" });
+    } catch {
+      toast({ title: "Could not submit application", variant: "destructive" });
+    } finally {
+      setLeaveSubmitting(false);
+    }
+  }, [leaveForm, toast]);
 
   if (isLoading) {
     return (
@@ -488,12 +517,12 @@ export default function TeacherDashboard() {
                 className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
                 Payslip
               </button>
-              <Link href="/teacher/attendance">
-                <button className="flex-1 px-4 py-2 rounded-xl text-xs font-semibold text-white transition-colors"
-                  style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}>
-                  Mark Today
-                </button>
-              </Link>
+              <button
+                onClick={() => setLeaveApplyOpen(true)}
+                className="flex-1 px-4 py-2 rounded-xl text-xs font-semibold text-white transition-colors"
+                style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}>
+                Leave Apply
+              </button>
             </div>
 
             {/* Stats row */}
@@ -677,6 +706,109 @@ export default function TeacherDashboard() {
         })()}
       </div>
       {payslipOpen && <PayslipModal onClose={() => setPayslipOpen(false)} />}
+
+      {/* ── Leave Apply Modal ── */}
+      {leaveApplyOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Apply for Leave</h2>
+                <p className="text-xs text-gray-400 mt-0.5">Submit your leave request for approval</p>
+              </div>
+              <button onClick={() => setLeaveApplyOpen(false)} className="p-2 rounded-lg hover:bg-gray-100 transition-colors">
+                <X size={16} className="text-gray-500" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <div className="px-6 py-5 space-y-4">
+              {/* Leave Type */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Leave Type</label>
+                <select
+                  value={leaveForm.leaveType}
+                  onChange={e => setLeaveForm(f => ({ ...f, leaveType: e.target.value }))}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400 bg-white"
+                >
+                  <option value="">Select leave type…</option>
+                  {(leaveTypes.length > 0 ? leaveTypes : [
+                    { key: "casual", label: "Casual Leave", quota: 12 },
+                    { key: "sick", label: "Sick Leave", quota: 10 },
+                    { key: "annual", label: "Annual Leave", quota: 21 },
+                  ]).map(t => (
+                    <option key={t.key} value={t.key}>{t.label} ({t.quota}d/yr)</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Date range */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">From Date</label>
+                  <input
+                    type="date"
+                    value={leaveForm.fromDate}
+                    onChange={e => setLeaveForm(f => ({ ...f, fromDate: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">To Date</label>
+                  <input
+                    type="date"
+                    value={leaveForm.toDate}
+                    min={leaveForm.fromDate}
+                    onChange={e => setLeaveForm(f => ({ ...f, toDate: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  />
+                </div>
+              </div>
+
+              {/* Days count badge */}
+              {leaveForm.fromDate && leaveForm.toDate && leaveForm.toDate >= leaveForm.fromDate && (
+                <div className="bg-violet-50 border border-violet-100 rounded-xl px-4 py-2.5 flex items-center justify-between">
+                  <span className="text-xs text-violet-600 font-medium">Duration</span>
+                  <span className="text-sm font-bold text-violet-700">
+                    {Math.round((new Date(leaveForm.toDate).getTime() - new Date(leaveForm.fromDate).getTime()) / 86400000) + 1} day(s)
+                  </span>
+                </div>
+              )}
+
+              {/* Reason */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Reason <span className="text-gray-400 font-normal">(optional)</span></label>
+                <textarea
+                  rows={3}
+                  value={leaveForm.reason}
+                  onChange={e => setLeaveForm(f => ({ ...f, reason: e.target.value }))}
+                  placeholder="Briefly describe the reason for leave…"
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-400 resize-none"
+                />
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 pb-5 flex gap-3">
+              <button
+                onClick={() => setLeaveApplyOpen(false)}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleLeaveSubmit}
+                disabled={leaveSubmitting || !leaveForm.leaveType || !leaveForm.fromDate || !leaveForm.toDate}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors disabled:opacity-50"
+                style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}
+              >
+                {leaveSubmitting ? "Submitting…" : "Submit Application"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

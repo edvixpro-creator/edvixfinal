@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray, desc } from "drizzle-orm";
+import { eq, and, inArray, desc, sql } from "drizzle-orm";
 import {
   db,
   staffTable,
@@ -256,6 +256,18 @@ router.get("/teacher/summary", async (req, res): Promise<void> => {
 router.get("/teacher/classes", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   res.json(GetTeacherClassesResponse.parse(await teacherClasses(ctx)));
+});
+
+router.post("/teacher/leave-apply", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  if (!ctx.schoolId || !ctx.staffId) { res.status(403).json({ error: "Forbidden" }); return; }
+  const { leaveType, fromDate, toDate, reason } = req.body ?? {};
+  if (!leaveType || !fromDate || !toDate) { res.status(400).json({ error: "leaveType, fromDate, toDate required" }); return; }
+  await db.execute(
+    sql`INSERT INTO staff_leave_applications (school_id, staff_id, leave_type, from_date, to_date, reason)
+        VALUES (${ctx.schoolId}, ${ctx.staffId}, ${leaveType}, ${fromDate}, ${toDate}, ${reason ?? null})`
+  );
+  res.json({ ok: true });
 });
 
 router.get("/teacher/leave-quota", async (req, res): Promise<void> => {
