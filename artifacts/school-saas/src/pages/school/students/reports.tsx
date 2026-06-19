@@ -489,12 +489,14 @@ export default function StudentReportsPage() {
     return db.localeCompare(da);
   }), [admissionList, withdrawalList]);
 
-  // Build per-student fee totals from invoices to find free students (100% fee waived)
-  const studentFeeMap = useMemo(() => {
+  // Build per-student TUITION fee totals only (free = tuition 100% waived)
+  const studentTuitionMap = useMemo(() => {
     const m = new Map<string, { amount: number; concession: number }>();
     for (const inv of allInvoices) {
+      const headName = (inv.feeHeadName ?? inv.description ?? "").toLowerCase();
+      if (!headName.includes("tuition")) continue;
       const cur = m.get(inv.studentId) ?? { amount: 0, concession: 0 };
-      cur.amount    += Number(inv.amount ?? 0);
+      cur.amount     += Number(inv.amount ?? 0);
       cur.concession += Number(inv.concessionAmount ?? 0);
       m.set(inv.studentId, cur);
     }
@@ -504,13 +506,13 @@ export default function StudentReportsPage() {
   const freeStudents = useMemo(() =>
     filterStudents.filter((s) => {
       if (s.status !== "active") return false;
-      const fees = studentFeeMap.get(s.id);
-      // No invoices at all → free
-      if (!fees) return true;
-      // All invoices fully covered by concession → free
-      return fees.amount > 0 && fees.concession >= fees.amount;
+      const fees = studentTuitionMap.get(s.id);
+      // No tuition invoices at all → not a "free" student (no tuition assigned)
+      if (!fees || fees.amount === 0) return false;
+      // All tuition invoices fully covered by concession → free student
+      return fees.concession >= fees.amount;
     }),
-    [filterStudents, studentFeeMap],
+    [filterStudents, studentTuitionMap],
   );
 
   // Discount rows: invoices where concession_amount > 0 (source of truth)
