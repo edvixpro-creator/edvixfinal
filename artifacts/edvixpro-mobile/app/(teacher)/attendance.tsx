@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { useAuth } from "@/contexts/AuthContext";
 import { apiGet, apiFetch } from "@/utils/api";
 
 const G = "#10B981";
@@ -28,20 +29,25 @@ const STATUS_CONFIG: Record<AttStatus, { label: string; color: string; icon: str
 
 const STATUS_CYCLE: AttStatus[] = ["present", "absent", "late", "leave"];
 
-interface ClassItem { id: string; name: string; studentCount?: number }
+interface ClassItem { id: string; name: string; studentCount?: number; inchargeId?: string | null }
 interface StudentItem { id: string; firstName: string; lastName: string; admissionNo?: string }
 
 export default function TeacherAttendance() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [selectedClass, setSelectedClass] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<Record<string, AttStatus>>({});
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
 
-  const { data: classes = [], isLoading: classLoading } = useQuery<ClassItem[]>({
+  const { data: allClasses = [], isLoading: classLoading } = useQuery<ClassItem[]>({
     queryKey: ["classes"],
     queryFn: () => apiGet("/classes"),
   });
+
+  const classes = user?.staffId
+    ? allClasses.filter((c) => c.inchargeId === user.staffId)
+    : allClasses;
 
   const { data: students = [], isLoading: stuLoading } = useQuery<StudentItem[]>({
     queryKey: ["students", selectedClass],
@@ -139,13 +145,17 @@ export default function TeacherAttendance() {
       </View>
 
       {!selectedClass ? (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 32 }}>
           <View style={{ width: 72, height: 72, borderRadius: 20, backgroundColor: G + "15", alignItems: "center", justifyContent: "center" }}>
-            <Ionicons name="albums-outline" size={36} color={G} />
+            <Ionicons name={classes.length === 0 ? "alert-circle-outline" : "albums-outline"} size={36} color={G} />
           </View>
-          <Text style={{ fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.foreground }}>Select a Class</Text>
+          <Text style={{ fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.foreground }}>
+            {classes.length === 0 ? "No Classes Assigned" : "Select a Class"}
+          </Text>
           <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: colors.mutedForeground, textAlign: "center" }}>
-            Choose a class above to mark attendance
+            {classes.length === 0
+              ? "You have not been assigned as incharge of any class. Contact your administrator."
+              : "Choose a class above to mark attendance"}
           </Text>
         </View>
       ) : stuLoading ? (
