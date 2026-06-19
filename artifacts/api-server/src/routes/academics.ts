@@ -273,6 +273,22 @@ router.delete("/classes/:classId", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
+router.get("/sections", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const schoolId = ctx.schoolId!;
+  const classIdFilter = req.query.classId as string | undefined;
+  const sections = await db
+    .select({ id: sectionsTable.id, schoolId: sectionsTable.schoolId, classId: sectionsTable.classId, name: sectionsTable.name, displayOrder: sectionsTable.displayOrder })
+    .from(sectionsTable)
+    .where(classIdFilter
+      ? and(eq(sectionsTable.schoolId, schoolId), eq(sectionsTable.classId, classIdFilter))
+      : eq(sectionsTable.schoolId, schoolId))
+    .orderBy(sectionsTable.classId, sectionsTable.displayOrder);
+  const allClasses = await db.select({ id: classesTable.id, name: classesTable.name }).from(classesTable).where(eq(classesTable.schoolId, schoolId));
+  const classMap = Object.fromEntries(allClasses.map((c) => [c.id, c.name]));
+  res.json(sections.map((s) => ({ id: s.id, schoolId: s.schoolId, classId: s.classId, className: classMap[s.classId] ?? null, name: s.name, displayOrder: s.displayOrder, inchargeId: null, inchargeName: null })));
+});
+
 router.get("/subjects", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const rows = await db
