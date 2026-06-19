@@ -235,6 +235,11 @@ export default function TeacherGradesPage() {
     ? Math.round((validMarks.reduce((s, m) => s + m, 0) / validMarks.length) * 10) / 10
     : null;
   const avgPct = avg != null && maxMarks ? Math.round((avg / maxMarks) * 100) : null;
+  const passingMarkValue = maxMarks != null ? Math.ceil((passingPct / 100) * maxMarks) : null;
+  const passedCount = maxMarks != null
+    ? validMarks.filter((m) => m >= (passingMarkValue ?? 0)).length
+    : 0;
+  const passRate = validMarks.length > 0 ? Math.round((passedCount / validMarks.length) * 100) : null;
   const buckets = [0, 20, 40, 60, 80, 100];
   const bucketCounts = buckets.slice(0, -1).map((lo, i) => {
     const hi = buckets[i + 1];
@@ -345,6 +350,32 @@ export default function TeacherGradesPage() {
           </p>
         )}
       </div>
+
+      {/* Inline stats strip — shows when exam + marks are loaded */}
+      {examId && maxMarks != null && (
+        <div className="bg-white border rounded-xl px-5 py-3 shadow-sm flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+          <span className="text-muted-foreground">
+            Pass Rate:{" "}
+            <strong className={passRate == null ? "text-foreground" : passRate >= 70 ? "text-green-600" : passRate >= 40 ? "text-amber-600" : "text-red-500"}>
+              {passRate != null ? `${passRate}%` : "—"}
+            </strong>
+          </span>
+          <span className="text-muted-foreground">
+            Class Avg:{" "}
+            <strong className="text-foreground">{avgPct != null ? `${avgPct}%` : "—"}</strong>
+          </span>
+          <span className="text-muted-foreground">
+            Max Marks:{" "}
+            <strong className="text-foreground">{maxMarks}</strong>
+          </span>
+          <span className="text-muted-foreground">
+            Passing:{" "}
+            <strong className="text-foreground">
+              {passingMarkValue != null ? `${passingMarkValue} (${passingPct}%)` : "—"}
+            </strong>
+          </span>
+        </div>
+      )}
 
       {/* Stats bar */}
       {roster && validMarks.length > 0 && maxMarks && (
