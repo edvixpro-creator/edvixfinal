@@ -690,8 +690,6 @@ router.get("/fee-invoices/defaulters", requireRole("school_admin"), async (req, 
   const conds = [
     eq(feeInvoicesTable.schoolId, ctx.schoolId!),
     ne(feeInvoicesTable.status, "paid"),
-    isNotNull(feeInvoicesTable.studentId),
-    isNotNull(studentsTable.id),
   ];
   if (q.data.classId) conds.push(eq(studentsTable.classId, q.data.classId));
 
@@ -711,7 +709,7 @@ router.get("/fee-invoices/defaulters", requireRole("school_admin"), async (req, 
       invoiceId: feeInvoicesTable.id,
     })
     .from(feeInvoicesTable)
-    .leftJoin(studentsTable, eq(studentsTable.id, feeInvoicesTable.studentId))
+    .innerJoin(studentsTable, eq(studentsTable.id, feeInvoicesTable.studentId))
     .leftJoin(classesTable, eq(classesTable.id, studentsTable.classId))
     .where(and(...conds));
 
