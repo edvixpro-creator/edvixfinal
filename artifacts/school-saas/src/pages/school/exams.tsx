@@ -488,8 +488,8 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
               <Input type="number" value={maxMarks} onChange={e => setMaxMarks(e.target.value)} min={1} />
             </div>
             <div className="space-y-1">
-              <Label>Passing Marks</Label>
-              <Input type="number" value={passingMarks} onChange={e => setPassingMarks(e.target.value)} min={0} placeholder="Optional" />
+              <Label>Passing %</Label>
+              <Input type="number" value={passingMarks} onChange={e => setPassingMarks(e.target.value)} min={0} max={100} placeholder="e.g. 33" />
             </div>
             <div className="space-y-1">
               <Label>Venue</Label>
@@ -1566,7 +1566,7 @@ function ResultsTab() {
       <p class="meta">Class: ${results.className ?? "—"}</p>
       <div class="stats">
         <span>Max Marks: <b>${results.maxMarks}</b></span>
-        <span>Passing: <b>${(results as any).passingMarks ?? "—"}</b></span>
+        <span>Passing: <b>${(results as any).passingMarks ?? "—"}${(results as any).passingPercent != null ? ` (${(results as any).passingPercent}%)` : ""}</b></span>
         <span>Pass Rate: <b>${(results as any).passRate ?? "—"}%</b></span>
         <span>Class Avg: <b>${(results as any).classAvgPercent ?? "—"}%</b></span>
       </div>
@@ -1742,7 +1742,7 @@ function ResultsTab() {
             <span>Pass Rate: <strong className="text-foreground">{(results as any).passRate ?? "—"}%</strong></span>
             <span>Class Avg: <strong className="text-foreground">{(results as any).classAvgPercent ?? "—"}%</strong></span>
             <span>Max Marks: <strong className="text-foreground">{results.maxMarks}</strong></span>
-            <span>Passing: <strong className="text-foreground">{(results as any).passingMarks}</strong></span>
+            <span>Passing: <strong className="text-foreground">{(results as any).passingMarks}{(results as any).passingPercent != null ? ` (${(results as any).passingPercent}%)` : ""}</strong></span>
           </div>
         </>
       )}

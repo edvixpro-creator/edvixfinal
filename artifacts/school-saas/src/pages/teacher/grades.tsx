@@ -138,14 +138,11 @@ export default function TeacherGradesPage() {
     ? Number(totalMarksInput)
     : resolvedExam?.maxMarks ?? null;
 
-  // Passing marks/% — prefer local input, then the exam's configured passingMarks
-  // (set at exam creation), then 40% of maxMarks (matches the server's fallback)
-  const passingMarksNum = passingMarksInput.trim() !== "" && !isNaN(Number(passingMarksInput))
+  // Passing is stored as a PERCENTAGE (set at exam creation). Prefer the local
+  // override input, then the exam's configured passing %, else 40% fallback.
+  const passingPct = passingMarksInput.trim() !== "" && !isNaN(Number(passingMarksInput))
     ? Number(passingMarksInput)
-    : resolvedExam?.passingMarks ?? (maxMarks != null ? maxMarks * 0.4 : null);
-  const passingPct = passingMarksNum != null && maxMarks
-    ? Math.round((passingMarksNum / maxMarks) * 100)
-    : 40;
+    : resolvedExam?.passingMarks ?? 40;
 
   const { data: roster, isLoading: rosterLoading } = useQuery<GradeRoster>({
     queryKey: gradeRosterKey(examId, classId),
@@ -320,13 +317,13 @@ export default function TeacherGradesPage() {
             />
           </div>
 
-          {/* Passing Marks — editable */}
+          {/* Passing % — editable */}
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground font-medium">Passing Marks</Label>
+            <Label className="text-xs text-muted-foreground font-medium">Passing %</Label>
             <Input
               type="number"
               min={0}
-              max={totalMarksInput ? Number(totalMarksInput) : undefined}
+              max={100}
               value={passingMarksInput}
               onChange={(e) => setPassingMarksInput(e.target.value)}
               placeholder="e.g. 33"

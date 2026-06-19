@@ -1107,7 +1107,7 @@ router.get("/exams/student-results", async (req, res): Promise<void> => {
     const marks      = g?.marks ?? null;
     const isAbsent   = g?.isAbsent ?? false;
     const percentage = marks != null && exam.maxMarks ? Math.round((marks / exam.maxMarks) * 100) : null;
-    const passed     = marks != null && exam.passingMarks != null ? marks >= exam.passingMarks : null;
+    const passed     = marks != null && exam.passingMarks != null ? marks >= (exam.passingMarks / 100) * exam.maxMarks : null;
     const term       = exam.termId ? termMap.get(exam.termId) ?? null : null;
     return {
       examId:        exam.id,
@@ -1336,7 +1336,9 @@ router.get("/exams/:examId/results", async (req, res): Promise<void> => {
       : [];
   const gradeRows = await db.select().from(gradesTable).where(eq(gradesTable.examId, exam.id));
   const byStudent = new Map(gradeRows.map(g => [g.studentId, g]));
-  const passingMarks = exam.passingMarks ?? exam.maxMarks * 0.4;
+  // passingMarks is stored as a PERCENTAGE (set at exam creation); fallback 40%
+  const passingPercent = exam.passingMarks ?? 40;
+  const passingMarks = Math.round((passingPercent / 100) * exam.maxMarks * 10) / 10;
 
   const entries = students.map(s => {
     const g = byStudent.get(s.id);
@@ -1387,7 +1389,7 @@ router.get("/exams/:examId/results", async (req, res): Promise<void> => {
 
   res.json({
     examId: exam.id, examName: exam.name, className: exam.className,
-    maxMarks: exam.maxMarks, passingMarks,
+    maxMarks: exam.maxMarks, passingMarks, passingPercent,
     totalStudents: entries.length,
     passedStudents: entries.filter(e => e.isPass).length,
     failedStudents: entries.filter(e => !e.isAbsent && e.totalMarks != null && !e.isPass).length,
