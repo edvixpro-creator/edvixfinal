@@ -849,8 +849,6 @@ function AppSidebar({ me, location }: { me: any; location: string }) {
                 <span className="inline-block w-2 h-2 rounded-full bg-green-400 shrink-0" />
                 <span>Session: <span className="font-semibold text-sidebar-foreground/90">{selectedSession.name}</span></span>
               </div>
-            ) : sessions.length === 0 ? (
-              <div className="text-xs text-sidebar-foreground/50 italic">No session configured</div>
             ) : null}
           </div>
         )}

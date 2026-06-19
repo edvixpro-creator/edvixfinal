@@ -51,11 +51,12 @@ export default function StaffLeavePage() {
   const [reviewNote, setReviewNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const { data: requests = [], isLoading, refetch } = useQuery<LeaveRequest[]>({
+  const { data: rawRequests, isLoading, refetch } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => fetch("/api/hr/leave-requests").then(r => r.json()),
     staleTime: 0,
   });
+  const requests: LeaveRequest[] = Array.isArray(rawRequests) ? rawRequests : [];
 
   /* ── Listen for new submissions from teacher portal ── */
   useEffect(() => {

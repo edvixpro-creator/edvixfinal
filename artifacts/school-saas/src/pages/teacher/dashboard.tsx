@@ -242,9 +242,12 @@ export default function TeacherDashboard() {
     fetch("/api/teacher/leave-quota")
       .then(r => r.ok ? r.json() : {})
       .then((data: any) => {
-        if (data?.totalQuota) setLeaveQuota(Number(data.totalQuota));
-        if (data?.totalRemaining != null) setLeaveRemaining(Number(data.totalRemaining));
-        if (Array.isArray(data?.types)) setLeaveTypes(data.types);
+        const hasTypes = Array.isArray(data?.types) && data.types.length > 0;
+        if (hasTypes) {
+          setLeaveQuota(Number(data.totalQuota) || 0);
+          setLeaveRemaining(Number(data.totalRemaining));
+          setLeaveTypes(data.types);
+        }
       })
       .catch(() => {});
   }, []);
