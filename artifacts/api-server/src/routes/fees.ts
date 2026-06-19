@@ -693,6 +693,7 @@ router.get("/fee-invoices/defaulters", requireRole("school_admin"), async (req, 
     eq(feeInvoicesTable.schoolId, ctx.schoolId!),
     ne(feeInvoicesTable.status, "paid"),
     isNotNull(feeInvoicesTable.studentId),
+    isNotNull(studentsTable.id),
   ];
   if (q.data.classId) conds.push(eq(studentsTable.classId, q.data.classId));
 
