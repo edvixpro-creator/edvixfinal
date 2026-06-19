@@ -53,12 +53,12 @@ function gradeRosterKey(examId: string, classId: string) {
   return ["grade-roster", examId, classId];
 }
 
-function gradeLetter(pct: number) {
+function gradeLetter(pct: number, passingPct = 33) {
   if (pct >= 90) return "A+";
   if (pct >= 80) return "A";
   if (pct >= 70) return "B";
   if (pct >= 60) return "C";
-  if (pct >= 50) return "D";
+  if (pct >= passingPct) return "D";
   return "F";
 }
 
@@ -137,6 +137,11 @@ export default function TeacherGradesPage() {
     ? Number(totalMarksInput)
     : resolvedExam?.maxMarks ?? null;
 
+  // Passing % derived from exam's passingMarks; fallback 33%
+  const passingPct = resolvedExam?.passingMarks != null && resolvedExam.maxMarks
+    ? Math.round((resolvedExam.passingMarks / resolvedExam.maxMarks) * 100)
+    : 33;
+
   const { data: roster, isLoading: rosterLoading } = useQuery<GradeRoster>({
     queryKey: gradeRosterKey(examId, classId),
     queryFn: async () => {
@@ -192,7 +197,7 @@ export default function TeacherGradesPage() {
           ...old,
           entries: old.entries.map((e) =>
             e.studentId === studentId
-              ? { ...e, marks, grade: marks != null && maxMarks ? gradeLetter((marks / maxMarks) * 100) : null }
+              ? { ...e, marks, grade: marks != null && maxMarks ? gradeLetter((marks / maxMarks) * 100, passingPct) : null }
               : e
           ),
         };
@@ -416,7 +421,7 @@ export default function TeacherGradesPage() {
                 const parsedMark = rawVal.trim() === "" ? null : parseFloat(rawVal);
                 const displayGrade =
                   parsedMark != null && !isNaN(parsedMark) && maxMarks
-                    ? gradeLetter((parsedMark / maxMarks) * 100)
+                    ? gradeLetter((parsedMark / maxMarks) * 100, passingPct)
                     : null;
                 const isSaving = saving.has(entry.studentId);
                 const isSaved = saved.has(entry.studentId);
