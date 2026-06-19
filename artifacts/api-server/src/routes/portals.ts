@@ -137,6 +137,17 @@ async function teacherClasses(ctx: AppCtx) {
       ),
     );
 
+  // Classes where this teacher is the incharge
+  const inchargeClasses = await db
+    .select()
+    .from(classesTable)
+    .where(
+      and(
+        eq(classesTable.schoolId, ctx.schoolId!),
+        eq(classesTable.inchargeId, ctx.staffId),
+      ),
+    );
+
   // Classes assigned via timetable entries (subject teacher)
   const timetableRows = await db
     .select({ classId: timetableTable.classId })
@@ -148,9 +159,16 @@ async function teacherClasses(ctx: AppCtx) {
       ),
     );
   const timetableClassIds = [...new Set(timetableRows.map((r) => r.classId).filter(Boolean))] as string[];
-  const timetableOnlyIds = timetableClassIds.filter(
-    (id) => !homeroomClasses.find((c) => c.id === id),
-  );
+
+  // Merge all sources, de-duplicate by id
+  const seenIds = new Set<string>();
+  const mergedBase = [...homeroomClasses, ...inchargeClasses].filter((c) => {
+    if (seenIds.has(c.id)) return false;
+    seenIds.add(c.id);
+    return true;
+  });
+
+  const timetableOnlyIds = timetableClassIds.filter((id) => !seenIds.has(id));
   const timetableClasses = timetableOnlyIds.length
     ? await db
         .select()
@@ -163,7 +181,7 @@ async function teacherClasses(ctx: AppCtx) {
         )
     : [];
 
-  const allClasses = [...homeroomClasses, ...timetableClasses];
+  const allClasses = [...mergedBase, ...timetableClasses];
   const teacherName = await staffFullName(ctx.staffId!);
 
   return Promise.all(
