@@ -170,14 +170,17 @@ export default function StudentAttendancePage() {
   const entriesKey = entries.map(e => `${e.studentId}:${e.status}`).join("|");
 
   /* Pre-fill overrides from loaded data — re-runs whenever fetched statuses change.
-     Always takes the DB value so external updates (e.g. teacher save) are reflected. */
+     Always takes the DB value so external updates (e.g. teacher save) are reflected.
+     Maps legacy "excused" → "leave" for backward compat. */
   useEffect(() => {
     if (!entries.length) return;
     const valid = Object.values(S) as string[];
+    const legacyMap: Record<string, Status> = { excused: S.leave };
     setOverrides(() => {
       const next: Record<string, Status> = {};
       for (const e of entries) {
-        next[e.studentId] = valid.includes(e.status) ? (e.status as Status) : S.present;
+        const mapped = legacyMap[e.status] ?? e.status;
+        next[e.studentId] = valid.includes(mapped) ? (mapped as Status) : S.present;
       }
       return next;
     });

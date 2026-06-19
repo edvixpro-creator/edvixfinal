@@ -488,6 +488,9 @@ router.get("/attendance", async (req, res): Promise<void> => {
           | "absent"
           | "late"
           | "excused"
+          | "halfday"
+          | "leave"
+          | "holiday"
           | "unmarked",
       })),
     }),
@@ -569,6 +572,9 @@ router.post("/attendance", async (req, res): Promise<void> => {
           | "absent"
           | "late"
           | "excused"
+          | "halfday"
+          | "leave"
+          | "holiday"
           | "unmarked",
       })),
     }),
