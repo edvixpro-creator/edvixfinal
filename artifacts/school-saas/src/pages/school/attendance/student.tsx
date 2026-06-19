@@ -117,8 +117,8 @@ export default function StudentAttendancePage() {
     const ch = new BroadcastChannel("attendance_updates");
     ch.onmessage = (e) => {
       if (e.data?.type !== "attendance_saved") return;
-      const { classId: savedClassId, date: savedDate } = e.data;
-      qc.invalidateQueries({ queryKey: getGetAttendanceRosterQueryKey({ classId: savedClassId, date: savedDate }) });
+      /* Invalidate ALL roster queries so any class/date the admin has open refreshes */
+      qc.invalidateQueries({ queryKey: ["/api/attendance"], exact: false });
     };
     return () => ch.close();
   }, [qc]);
