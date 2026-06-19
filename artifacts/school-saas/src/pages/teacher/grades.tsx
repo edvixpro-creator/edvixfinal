@@ -6,12 +6,8 @@ import {
   getGetTeacherClassesQueryKey,
   useListExams,
   getListExamsQueryKey,
-  useGetGradeRoster,
-  getGetGradeRosterQueryKey,
-  useSaveGrades,
 } from "@workspace/api-client-react";
-import type { GradeRosterEntry } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +31,24 @@ import { useToast } from "@/hooks/use-toast";
 import { Save, Pencil, X, TrendingUp } from "lucide-react";
 import { RemarkBadge } from "@/components/remark-badge";
 
+interface GradeEntry {
+  studentId: string;
+  studentName: string;
+  marks: number | null;
+  grade: string | null;
+  isAbsent: boolean;
+  teacherRemarks: string | null;
+}
+
+interface GradeRoster {
+  exam: { id: string; name: string; maxMarks: number; classId?: string | null };
+  entries: GradeEntry[];
+}
+
+function gradeRosterKey(examId: string, classId: string) {
+  return ["grade-roster", examId, classId];
+}
+
 export default function TeacherGradesPage() {
   const { isEnabled } = useModuleVisibility();
   const [classId, setClassId] = useState("");
@@ -55,17 +69,43 @@ export default function TeacherGradesPage() {
     { query: { queryKey: getListExamsQueryKey({ classId: classId || undefined }), enabled: !!classId } },
   );
 
-  const { data: roster, isLoading: rosterLoading } = useGetGradeRoster(
-    { examId },
-    { query: { queryKey: getGetGradeRosterQueryKey({ examId }), enabled: !!examId } },
-  );
+  const { data: roster, isLoading: rosterLoading } = useQuery<GradeRoster>({
+    queryKey: gradeRosterKey(examId, classId),
+    queryFn: async () => {
+      const params = new URLSearchParams({ examId });
+      if (classId) params.set("classId", classId);
+      const res = await fetch(`/api/grades?${params}`);
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
+    enabled: !!examId && !!classId,
+  });
 
-  const saveGrades = useSaveGrades();
+  const saveGrades = useMutation({
+    mutationFn: async (entries: GradeEntry[]) => {
+      const body: Record<string, unknown> = { examId, entries: entries.map(e => ({ studentId: e.studentId, marks: e.marks, isAbsent: e.isAbsent })) };
+      if (classId) body.classId = classId;
+      const res = await fetch("/api/grades", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: gradeRosterKey(examId, classId) });
+      setLocalEdits({});
+      toast({ title: "Grades saved." });
+    },
+    onError: () => toast({ title: "Could not save grades", variant: "destructive" }),
+  });
+
   if (!isEnabled("teacher", "grades")) return <ModuleDisabledPage />;
 
   const selectedExam = exams?.find((e) => e.id === examId);
 
-  const startEdit = (entry: GradeRosterEntry) => {
+  const startEdit = (entry: GradeEntry) => {
     setEditingId(entry.studentId);
     setEditMarks(entry.marks != null ? String(entry.marks) : "");
   };
@@ -75,7 +115,7 @@ export default function TeacherGradesPage() {
     setEditMarks("");
   };
 
-  const commitEdit = (entry: GradeRosterEntry) => {
+  const commitEdit = (entry: GradeEntry) => {
     const marks = editMarks.trim() === "" ? null : parseFloat(editMarks);
     if (editMarks.trim() !== "" && (isNaN(marks as number) || (marks as number) < 0)) {
       toast({ title: "Enter a valid number", variant: "destructive" });
@@ -88,20 +128,10 @@ export default function TeacherGradesPage() {
   const handleSaveAll = () => {
     if (!roster || !examId) return;
     const entries = roster.entries.map((e) => ({
-      studentId: e.studentId,
+      ...e,
       marks: e.studentId in localEdits ? localEdits[e.studentId] : (e.marks ?? null),
     }));
-    saveGrades.mutate(
-      { data: { examId, entries } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetGradeRosterQueryKey({ examId }) });
-          setLocalEdits({});
-          toast({ title: "Grades saved." });
-        },
-        onError: () => toast({ title: "Could not save grades", variant: "destructive" }),
-      },
-    );
+    saveGrades.mutate(entries);
   };
 
   const hasEdits = Object.keys(localEdits).length > 0;

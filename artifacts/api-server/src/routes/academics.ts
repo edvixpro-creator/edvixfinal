@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray, count, sql } from "drizzle-orm";
+import { eq, and, inArray, count, sql, or, isNull } from "drizzle-orm";
 import { z } from "zod";
 import {
   db,
@@ -654,7 +654,7 @@ router.get("/exams", async (req, res): Promise<void> => {
   if (!q.success) { res.status(400).json({ error: q.error.message }); return; }
   const ctx = getCtx(req);
   const conds = [eq(examsTable.schoolId, ctx.schoolId!)];
-  if (q.data.classId) conds.push(eq(examsTable.classId, q.data.classId));
+  if (q.data.classId) conds.push(or(eq(examsTable.classId, q.data.classId), isNull(examsTable.classId))!);
   if (q.data.sectionId) conds.push(eq(examsTable.sectionId!, q.data.sectionId));
   if (q.data.subjectId) conds.push(eq(examsTable.subjectId!, q.data.subjectId));
   if (q.data.termId) conds.push(eq(examsTable.termId, q.data.termId));
@@ -1390,15 +1390,26 @@ router.get("/grades", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const exam = await serializeExam(ctx.schoolId!, q.data.examId);
   if (!exam) { res.status(404).json({ error: "Exam not found" }); return; }
-  if (ctx.role === "teacher" && (!exam.classId || !(await teacherHandlesClass(ctx, exam.classId, exam.subjectId)))) {
-    res.status(403).json({ error: "Forbidden" }); return;
+  const rosterClassId = (req.query.classId as string | undefined) || exam.classId || null;
+  if (ctx.role === "teacher") {
+    if (exam.classId) {
+      if (!(await teacherHandlesClass(ctx, exam.classId, exam.subjectId))) {
+        res.status(403).json({ error: "Forbidden" }); return;
+      }
+    } else if (rosterClassId) {
+      if (!(await teacherHandlesClass(ctx, rosterClassId, exam.subjectId))) {
+        res.status(403).json({ error: "Forbidden" }); return;
+      }
+    }
   }
   const rosterMultiIds = (exam as any).multiClassIds as string[] | null;
   const students = exam.classId
     ? await db.select().from(studentsTable).where(eq(studentsTable.classId, exam.classId)).orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName)
     : rosterMultiIds && rosterMultiIds.length > 0
       ? await db.select().from(studentsTable).where(inArray(studentsTable.classId, rosterMultiIds)).orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName)
-      : [];
+      : rosterClassId
+        ? await db.select().from(studentsTable).where(eq(studentsTable.classId, rosterClassId)).orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName)
+        : [];
   const subjectFilter = q.data.subjectId ?? null;
   const gradeRows = await db.select().from(gradesTable).where(
     subjectFilter
@@ -1440,12 +1451,21 @@ router.post("/grades", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const exam = await serializeExam(ctx.schoolId!, parsed.data.examId);
   if (!exam) { res.status(404).json({ error: "Exam not found" }); return; }
-  if (ctx.role === "teacher" && (!exam.classId || !(await teacherHandlesClass(ctx, exam.classId, exam.subjectId)))) {
-    res.status(403).json({ error: "Forbidden" }); return;
+  const saveClassId = (req.body.classId as string | undefined) || exam.classId || null;
+  if (ctx.role === "teacher") {
+    if (exam.classId) {
+      if (!(await teacherHandlesClass(ctx, exam.classId, exam.subjectId))) {
+        res.status(403).json({ error: "Forbidden" }); return;
+      }
+    } else if (saveClassId) {
+      if (!(await teacherHandlesClass(ctx, saveClassId, exam.subjectId))) {
+        res.status(403).json({ error: "Forbidden" }); return;
+      }
+    }
   }
-  const examClassStudents = exam.classId
+  const examClassStudents = saveClassId
     ? await db.select({ id: studentsTable.id }).from(studentsTable)
-        .where(and(eq(studentsTable.schoolId, ctx.schoolId!), eq(studentsTable.classId, exam.classId)))
+        .where(and(eq(studentsTable.schoolId, ctx.schoolId!), eq(studentsTable.classId, saveClassId)))
     : [];
   const validIds = new Set(examClassStudents.map(s => s.id));
   const saveSubjectId = parsed.data.subjectId ?? null;
@@ -1466,8 +1486,8 @@ router.post("/grades", async (req, res): Promise<void> => {
       teacherRemarks: e.teacherRemarks ?? null,
     });
   }
-  const students = exam.classId
-    ? await db.select().from(studentsTable).where(eq(studentsTable.classId, exam.classId)).orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName)
+  const students = saveClassId
+    ? await db.select().from(studentsTable).where(eq(studentsTable.classId, saveClassId)).orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName)
     : [];
   const gradeRows = await db.select().from(gradesTable).where(
     saveSubjectId
