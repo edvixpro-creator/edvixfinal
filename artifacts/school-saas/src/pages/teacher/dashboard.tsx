@@ -255,10 +255,10 @@ export default function TeacherDashboard() {
         {/* Profile / Stats card */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
           {/* Colorful top band */}
-          <div className="h-24 relative overflow-hidden"
-            style={{ background: "linear-gradient(135deg, #c4b5fd 0%, #818cf8 30%, #38bdf8 60%, #34d399 100%)" }}>
-            <div className="absolute inset-0 opacity-30"
-              style={{ backgroundImage: "radial-gradient(circle at 20% 50%, #fff 2px, transparent 2px), radial-gradient(circle at 60% 30%, #fff 3px, transparent 3px), radial-gradient(circle at 80% 70%, #fff 1.5px, transparent 1.5px)", backgroundSize: "40px 40px, 60px 60px, 30px 30px" }} />
+          <div className="h-16 relative overflow-hidden"
+            style={{ background: "linear-gradient(135deg, #a78bfa 0%, #818cf8 35%, #38bdf8 70%, #34d399 100%)" }}>
+            <div className="absolute inset-0"
+              style={{ backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.35) 1.5px, transparent 1.5px)", backgroundSize: "18px 18px" }} />
           </div>
 
           {/* Avatar overlapping the band */}
