@@ -9,6 +9,9 @@ export interface ChildStudent {
   status?: string;
   admissionNo?: string;
   gender?: string;
+  attendanceRate?: number | null;
+  feesDue?: number | null;
+  averagePercent?: number | null;
 }
 
 interface ChildCtx {

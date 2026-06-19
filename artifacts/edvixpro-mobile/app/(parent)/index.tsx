@@ -20,11 +20,17 @@ import { ChildSwitcher } from "@/components/ChildSwitcher";
 import { apiGet } from "@/utils/api";
 
 const P = "#8B5CF6";
-const P2 = "#7C3AED";
 
-interface FeeInvoice { id: string; netDue: number; status: string; amount: number; amountPaid: number }
-interface Circular { id: string; title: string; createdAt?: string; category?: string }
-interface AttRecord { date: string; status: string }
+interface ParentChild {
+  studentId: string;
+  name: string;
+  className?: string | null;
+  attendanceRate?: number | null;
+  averagePercent?: number | null;
+  feesDue?: number | null;
+}
+
+interface Circular { id: string; title: string; createdAt?: string }
 
 function greeting() {
   const h = new Date().getHours();
@@ -33,11 +39,25 @@ function greeting() {
   return "Good evening";
 }
 
+function mapChild(c: ParentChild): ChildStudent {
+  const parts = (c.name ?? "").trim().split(" ");
+  return {
+    id: c.studentId,
+    firstName: parts[0] ?? "Student",
+    lastName: parts.slice(1).join(" ") || "",
+    className: c.className ?? undefined,
+    status: "active",
+    attendanceRate: c.attendanceRate ?? null,
+    feesDue: c.feesDue ?? null,
+    averagePercent: c.averagePercent ?? null,
+  };
+}
+
 const QUICK_ACTIONS = [
   { icon: "calendar", label: "Attendance", color: "#3B82F6", route: "/(parent)/attendance" },
   { icon: "card", label: "Fees", color: "#EF4444", route: "/(parent)/fees" },
   { icon: "bar-chart", label: "Academics", color: "#10B981", route: "/(parent)/academics" },
-  { icon: "notifications", label: "Notices", color: "#F59E0B", route: null },
+  { icon: "person", label: "Profile", color: "#F59E0B", route: "/(parent)/profile" },
 ];
 
 export default function ParentDashboard() {
@@ -50,26 +70,28 @@ export default function ParentDashboard() {
   const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 0) + 90;
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
-  const { data: students = [], isLoading: stuLoading, refetch, isRefetching } = useQuery<ChildStudent[]>({
-    queryKey: ["children"],
-    queryFn: () => apiGet("/students"),
+  const { data: rawChildren = [], isLoading: childLoading, refetch, isRefetching } = useQuery<ParentChild[]>({
+    queryKey: ["parent-children"],
+    queryFn: () => apiGet("/parent/children"),
   });
 
   useEffect(() => {
-    if (students.length > 0 && childList.length === 0) {
-      setChildList(students);
+    if (rawChildren.length > 0) {
+      const mapped = rawChildren.map(mapChild);
+      if (childList.length === 0) {
+        setChildList(mapped);
+      } else {
+        // Refresh stats in existing list
+        const updatedList = mapped.map((m) => {
+          const existing = childList.find((c) => c.id === m.id);
+          return existing ? { ...existing, attendanceRate: m.attendanceRate, feesDue: m.feesDue, averagePercent: m.averagePercent } : m;
+        });
+        setChildList(updatedList);
+      }
     }
-  }, [students]);
+  }, [rawChildren]);
 
-  const year = new Date().getFullYear().toString();
-  const { data: attRecords = [] } = useQuery<AttRecord[]>({
-    queryKey: ["att-records", activeChild?.id, year],
-    queryFn: () => apiGet(`/attendance/student/${activeChild!.id}?year=${year}`),
-    enabled: !!activeChild?.id,
-    retry: false,
-  });
-
-  const { data: invoices = [] } = useQuery<FeeInvoice[]>({
+  const { data: invoices = [] } = useQuery<{ netDue: number; status: string }[]>({
     queryKey: ["fee-invoices"],
     queryFn: () => apiGet("/fee-invoices"),
     retry: false,
@@ -81,22 +103,17 @@ export default function ParentDashboard() {
     retry: false,
   });
 
-  const currentMonthRecords = attRecords.filter((r) => {
-    const m = new Date().getMonth() + 1;
-    return r.date.startsWith(`${year}-${String(m).padStart(2, "0")}`);
-  });
-  const presentCount = currentMonthRecords.filter((r) => r.status === "present").length;
-  const totalCount = currentMonthRecords.length;
-  const attPct = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : null;
-
   const totalDue = invoices.reduce((s, i) => s + (i.netDue ?? 0), 0);
   const hasOverdue = invoices.some((i) => i.status === "overdue");
+
+  const attPct = activeChild?.attendanceRate ?? null;
+  const feeDue = activeChild?.feesDue ?? totalDue;
   const lowAtt = attPct !== null && attPct < 75;
 
   const ALERTS = [
-    ...(hasOverdue ? [{ icon: "alert-circle", color: "#EF4444", bg: "#EF444415", text: "Fee overdue — please clear outstanding balance", priority: "critical" }] : []),
-    ...(lowAtt ? [{ icon: "trending-down", color: "#F59E0B", bg: "#F59E0B15", text: `${activeChild?.firstName}'s attendance is ${attPct}% — below 75% threshold`, priority: "warning" }] : []),
-    ...(totalDue > 0 && !hasOverdue ? [{ icon: "card-outline", color: "#F59E0B", bg: "#F59E0B15", text: `PKR ${totalDue.toLocaleString()} fee balance outstanding`, priority: "info" }] : []),
+    ...(hasOverdue ? [{ icon: "alert-circle", color: "#EF4444", bg: "#EF444415", text: "Fee overdue — please clear outstanding balance" }] : []),
+    ...(lowAtt ? [{ icon: "trending-down", color: "#F59E0B", bg: "#F59E0B15", text: `${activeChild?.firstName}'s attendance is ${attPct}% — below 75% threshold` }] : []),
+    ...(feeDue > 0 && !hasOverdue ? [{ icon: "card-outline", color: "#F59E0B", bg: "#F59E0B15", text: `PKR ${feeDue.toLocaleString()} fee balance outstanding` }] : []),
   ];
 
   return (
@@ -106,7 +123,7 @@ export default function ParentDashboard() {
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={P} />}
     >
-      {/* Hero Header */}
+      {/* Hero */}
       <View style={[hero.wrap, { paddingTop: topPad + 20 }]}>
         <Text style={hero.date}>{today}</Text>
         <Text style={hero.title}>{greeting()}, {user?.firstName || "Parent"} 👋</Text>
@@ -116,8 +133,8 @@ export default function ParentDashboard() {
         </View>
       </View>
 
-      {/* Child Switcher */}
-      {stuLoading ? (
+      {/* Child switcher */}
+      {childLoading ? (
         <ActivityIndicator color={P} style={{ marginVertical: 16 }} />
       ) : (
         <ChildSwitcher />
@@ -128,15 +145,15 @@ export default function ParentDashboard() {
         {ALERTS.length > 0 && (
           <View style={{ gap: 8, marginBottom: 20 }}>
             {ALERTS.map((a, i) => (
-              <View key={i} style={[alert.row, { backgroundColor: a.bg, borderColor: a.color + "40" }]}>
+              <View key={i} style={[alertRow.wrap, { backgroundColor: a.bg, borderColor: a.color + "40" }]}>
                 <Ionicons name={a.icon as any} size={18} color={a.color} />
-                <Text style={[alert.text, { color: a.color === "#EF4444" ? "#B91C1C" : colors.foreground }]} numberOfLines={2}>{a.text}</Text>
+                <Text style={[alertRow.text, { color: colors.foreground }]} numberOfLines={2}>{a.text}</Text>
               </View>
             ))}
           </View>
         )}
 
-        {/* KPI Cards */}
+        {/* KPI cards for active child */}
         {activeChild && (
           <>
             <Text style={[sec.label, { color: colors.mutedForeground }]}>OVERVIEW · {activeChild.firstName.toUpperCase()}</Text>
@@ -146,36 +163,27 @@ export default function ParentDashboard() {
                 label="Attendance"
                 value={attPct !== null ? `${attPct}%` : "—"}
                 color={attPct === null ? "#6B7280" : attPct >= 75 ? "#10B981" : "#EF4444"}
-                bg={colors.card}
-                border={colors.border}
-                fg={colors.foreground}
-                muted={colors.mutedForeground}
+                colors={colors}
               />
               <KpiCard
                 icon="card"
                 label="Fee Due"
-                value={totalDue > 0 ? `PKR ${(totalDue / 1000).toFixed(0)}K` : "Clear"}
-                color={totalDue > 0 ? "#EF4444" : "#10B981"}
-                bg={colors.card}
-                border={colors.border}
-                fg={colors.foreground}
-                muted={colors.mutedForeground}
+                value={feeDue > 0 ? `PKR ${(feeDue / 1000).toFixed(0)}K` : "Clear"}
+                color={feeDue > 0 ? "#EF4444" : "#10B981"}
+                colors={colors}
               />
               <KpiCard
                 icon="school"
                 label="Class"
                 value={activeChild.className ?? "—"}
                 color={P}
-                bg={colors.card}
-                border={colors.border}
-                fg={colors.foreground}
-                muted={colors.mutedForeground}
+                colors={colors}
               />
             </View>
           </>
         )}
 
-        {/* Quick Actions */}
+        {/* Quick actions */}
         <Text style={[sec.label, { color: colors.mutedForeground }]}>QUICK ACCESS</Text>
         <View style={qa.grid}>
           {QUICK_ACTIONS.map((a) => (
@@ -192,19 +200,19 @@ export default function ParentDashboard() {
           ))}
         </View>
 
-        {/* Children summary (family view) */}
-        {students.length > 1 && (
+        {/* Family overview */}
+        {childList.length > 1 && (
           <>
             <Text style={[sec.label, { color: colors.mutedForeground, marginTop: 24 }]}>FAMILY OVERVIEW</Text>
             <View style={{ gap: 8, marginBottom: 24 }}>
-              {students.map((s) => {
-                const initials = `${s.firstName[0]}${s.lastName[0]}`.toUpperCase();
-                const isActive = s.status === "active";
+              {childList.map((s) => {
+                const initials = `${s.firstName[0]}${(s.lastName[0] ?? "")}`.toUpperCase();
+                const isActive = activeChild?.id === s.id;
                 return (
                   <Pressable
                     key={s.id}
                     onPress={() => setActiveChild(s)}
-                    style={[fc.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    style={({ pressed }) => [fc.card, { backgroundColor: isActive ? P + "12" : colors.card, borderColor: isActive ? P + "60" : colors.border, opacity: pressed ? 0.8 : 1 }]}
                   >
                     <View style={[fc.avatar, { backgroundColor: P + "18" }]}>
                       <Text style={[fc.initials, { color: P }]}>{initials}</Text>
@@ -213,11 +221,13 @@ export default function ParentDashboard() {
                       <Text style={[fc.name, { color: colors.foreground }]}>{s.firstName} {s.lastName}</Text>
                       <Text style={[fc.cls, { color: colors.mutedForeground }]}>{s.className ?? "No class"}</Text>
                     </View>
-                    <View style={[fc.badge, { backgroundColor: isActive ? "#10B98120" : "#EF444420" }]}>
-                      <Text style={[fc.badgeText, { color: isActive ? "#10B981" : "#EF4444" }]}>
-                        {isActive ? "Active" : s.status ?? "—"}
-                      </Text>
-                    </View>
+                    {s.attendanceRate !== null && s.attendanceRate !== undefined && (
+                      <View style={[fc.badge, { backgroundColor: (s.attendanceRate >= 75 ? "#10B981" : "#EF4444") + "15" }]}>
+                        <Text style={[fc.badgeText, { color: s.attendanceRate >= 75 ? "#10B981" : "#EF4444" }]}>
+                          {s.attendanceRate}% att.
+                        </Text>
+                      </View>
+                    )}
                   </Pressable>
                 );
               })}
@@ -225,7 +235,20 @@ export default function ParentDashboard() {
           </>
         )}
 
-        {/* Recent Notices */}
+        {/* No children state */}
+        {!childLoading && childList.length === 0 && (
+          <View style={{ alignItems: "center", padding: 40, gap: 10 }}>
+            <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: P + "15", alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="people-outline" size={32} color={P} />
+            </View>
+            <Text style={{ fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.foreground }}>No Children Linked</Text>
+            <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: colors.mutedForeground, textAlign: "center" }}>
+              Ask the school administrator to link your children to your account.
+            </Text>
+          </View>
+        )}
+
+        {/* Recent notices */}
         {circulars.length > 0 && (
           <>
             <Text style={[sec.label, { color: colors.mutedForeground }]}>RECENT NOTICES</Text>
@@ -249,14 +272,14 @@ export default function ParentDashboard() {
   );
 }
 
-function KpiCard({ icon, label, value, color, bg, border, fg, muted }: any) {
+function KpiCard({ icon, label, value, color, colors }: any) {
   return (
-    <View style={[kpi.card, { backgroundColor: bg, borderColor: border }]}>
+    <View style={[kpi.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={[kpi.icon, { backgroundColor: color + "18" }]}>
         <Ionicons name={icon} size={18} color={color} />
       </View>
-      <Text style={[kpi.value, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <Text style={[kpi.label, { color: muted }]}>{label}</Text>
+      <Text style={[kpi.value, { color: colors.foreground }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={[kpi.label, { color: colors.mutedForeground }]}>{label}</Text>
     </View>
   );
 }
@@ -273,8 +296,8 @@ const sec = StyleSheet.create({
   label: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1, marginBottom: 12 },
 });
 
-const alert = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, borderWidth: 1 },
+const alertRow = StyleSheet.create({
+  wrap: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, borderWidth: 1 },
   text: { flex: 1, fontSize: 13, fontFamily: "Inter_500Medium" },
 });
 
@@ -293,12 +316,12 @@ const qa = StyleSheet.create({
 });
 
 const fc = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5 },
   avatar: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   initials: { fontSize: 15, fontFamily: "Inter_700Bold" },
   name: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   cls: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
 });
 

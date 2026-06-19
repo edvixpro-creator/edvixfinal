@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import jwt from "jsonwebtoken";
 import { eq, and } from "drizzle-orm";
-import { db, staffTable, guardiansTable, membershipsTable, usersTable } from "@workspace/db";
+import { db, staffTable, guardiansTable, studentsTable, membershipsTable, usersTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -239,22 +239,23 @@ router.post("/auth/mobile-login", async (req, res) => {
       .where(and(eq(guardiansTable.loginUsername, u), eq(guardiansTable.loginPassword, p)));
 
     if (guardian) {
-      const membership = await db
+      let membership = await db
         .select()
         .from(membershipsTable)
         .where(and(eq(membershipsTable.schoolId, guardian.schoolId), eq(membershipsTable.linkedGuardianId, guardian.id)))
         .then((r) => r[0] ?? null);
+
+      const syntheticGuardianEmail = guardian.email || `guardian-${guardian.id}@edvixpro.local`;
 
       let user = guardian.email
         ? await db.select().from(usersTable).where(eq(usersTable.email, guardian.email)).then((r) => r[0] ?? null)
         : null;
 
       if (!user) {
-        const syntheticEmail = `guardian-${guardian.id}@edvixpro.local`;
-        user = await db.select().from(usersTable).where(eq(usersTable.email, syntheticEmail)).then((r) => r[0] ?? null);
+        user = await db.select().from(usersTable).where(eq(usersTable.email, syntheticGuardianEmail)).then((r) => r[0] ?? null);
         if (!user) {
           [user] = await db.insert(usersTable).values({
-            email: guardian.email || syntheticEmail,
+            email: syntheticGuardianEmail,
             firstName: guardian.firstName,
             lastName: guardian.lastName,
             isPlatformOwner: false,
@@ -267,12 +268,26 @@ router.post("/auth/mobile-login", async (req, res) => {
         await db.update(usersTable).set({ activeSchoolId: guardian.schoolId }).where(eq(usersTable.id, user.id));
       }
 
-      const role = membership?.role ?? "parent";
+      // Ensure membership exists so resolveCtx works (Clerk fallback path)
+      if (!membership) {
+        [membership] = await db.insert(membershipsTable).values({
+          schoolId: guardian.schoolId,
+          userId: user.id,
+          email: syntheticGuardianEmail,
+          role: "parent",
+          status: "active",
+          linkedGuardianId: guardian.id,
+        }).returning();
+      } else if (!membership.userId) {
+        await db.update(membershipsTable).set({ userId: user.id }).where(eq(membershipsTable.id, membership.id));
+      }
+
+      const role = membership.role ?? "parent";
       const payload = {
         type: "custom",
         userId: user.id,
         schoolId: guardian.schoolId,
-        membershipId: membership?.id ?? null,
+        membershipId: membership.id,
         role,
         staffId: null as string | null,
         guardianId: guardian.id,
@@ -291,6 +306,83 @@ router.post("/auth/mobile-login", async (req, res) => {
         staffId: null,
         guardianId: guardian.id,
         studentId: null,
+      });
+    }
+
+    // Try student
+    const [student] = await db
+      .select()
+      .from(studentsTable)
+      .where(and(eq(studentsTable.loginUsername, u), eq(studentsTable.loginPassword, p)));
+
+    if (student) {
+      let membership = await db
+        .select()
+        .from(membershipsTable)
+        .where(and(eq(membershipsTable.schoolId, student.schoolId), eq(membershipsTable.linkedStudentId, student.id)))
+        .then((r) => r[0] ?? null);
+
+      const syntheticStudentEmail = student.email || `student-${student.id}@edvixpro.local`;
+
+      let user = student.email
+        ? await db.select().from(usersTable).where(eq(usersTable.email, student.email)).then((r) => r[0] ?? null)
+        : null;
+
+      if (!user) {
+        user = await db.select().from(usersTable).where(eq(usersTable.email, syntheticStudentEmail)).then((r) => r[0] ?? null);
+        if (!user) {
+          [user] = await db.insert(usersTable).values({
+            email: syntheticStudentEmail,
+            firstName: student.firstName,
+            lastName: student.lastName,
+            isPlatformOwner: false,
+            activeSchoolId: student.schoolId,
+          }).returning();
+        }
+      }
+
+      if (!user.activeSchoolId) {
+        await db.update(usersTable).set({ activeSchoolId: student.schoolId }).where(eq(usersTable.id, user.id));
+      }
+
+      // Ensure membership exists
+      if (!membership) {
+        [membership] = await db.insert(membershipsTable).values({
+          schoolId: student.schoolId,
+          userId: user.id,
+          email: syntheticStudentEmail,
+          role: "student",
+          status: "active",
+          linkedStudentId: student.id,
+        }).returning();
+      } else if (!membership.userId) {
+        await db.update(membershipsTable).set({ userId: user.id }).where(eq(membershipsTable.id, membership.id));
+      }
+
+      const role = membership.role ?? "student";
+      const payload = {
+        type: "custom",
+        userId: user.id,
+        schoolId: student.schoolId,
+        membershipId: membership.id,
+        role,
+        staffId: null as string | null,
+        guardianId: null as string | null,
+        studentId: student.id,
+      };
+
+      const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "30d" });
+
+      return res.json({
+        ok: true,
+        token,
+        role,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        schoolId: student.schoolId,
+        staffId: null,
+        guardianId: null,
+        studentId: student.id,
       });
     }
 
