@@ -254,17 +254,18 @@ export default function TeacherDashboard() {
 
         {/* Profile / Stats card */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-          {/* Colorful top band */}
-          <div className="h-16 relative overflow-hidden"
-            style={{ background: "linear-gradient(135deg, #a78bfa 0%, #818cf8 35%, #38bdf8 70%, #34d399 100%)" }}>
-            <div className="absolute inset-0"
-              style={{ backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.35) 1.5px, transparent 1.5px)", backgroundSize: "18px 18px" }} />
-          </div>
+          {/* Colorful top band + avatar overlay */}
+          <div className="relative">
+            {/* Band */}
+            <div className="h-20"
+              style={{ background: "linear-gradient(135deg, #a78bfa 0%, #818cf8 35%, #38bdf8 70%, #34d399 100%)" }}>
+              <div className="w-full h-full"
+                style={{ backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.35) 1.5px, transparent 1.5px)", backgroundSize: "18px 18px" }} />
+            </div>
 
-          {/* Avatar overlapping the band */}
-          <div className="px-5 pb-4">
-            <div className="-mt-8 mb-3 flex items-end justify-between">
-              <div className="w-16 h-16 rounded-2xl border-4 border-white shadow-md shrink-0 overflow-hidden flex items-center justify-center text-2xl font-black text-white"
+            {/* Avatar + XP row — absolutely anchored, half overlapping the band */}
+            <div className="absolute bottom-0 translate-y-1/2 w-full px-5 flex items-center justify-between">
+              <div className="w-16 h-16 rounded-2xl border-4 border-white shadow-md shrink-0 overflow-hidden flex items-center justify-center text-2xl font-black text-white z-10"
                 style={{ background: "linear-gradient(135deg, #6d28d9, #7c3aed)" }}>
                 {s.photoUrl ? (
                   <img src={s.photoUrl} alt={s.teacherName} className="w-full h-full object-cover" />
@@ -273,12 +274,15 @@ export default function TeacherDashboard() {
                 )}
               </div>
               {/* XP badge */}
-              <div className="text-right">
-                <p className="text-2xl font-black text-violet-600">{s.classCount * 400 || 2400} XP</p>
+              <div className="text-right bg-white/80 backdrop-blur-sm rounded-xl px-2 py-1">
+                <p className="text-xl font-black text-violet-600">{s.classCount * 400 || 2400} XP</p>
                 <p className="text-[10px] text-slate-400 font-medium">Teaching Points</p>
               </div>
             </div>
+          </div>
 
+          {/* Content below — needs top padding for the overlapping avatar */}
+          <div className="px-5 pb-4 pt-12">
             <p className="font-bold text-slate-800">{s.teacherName ?? "Teacher"}</p>
             <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
               <MapPin size={10} /> School Teacher
