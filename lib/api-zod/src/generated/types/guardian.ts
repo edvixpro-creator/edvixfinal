@@ -22,4 +22,8 @@ export interface Guardian {
   /** @nullable */
   familyNumber?: number | null;
   childrenCount: number;
+  /** @nullable */
+  loginUsername?: string | null;
+  /** @nullable */
+  loginPassword?: string | null;
 }

@@ -1029,6 +1029,8 @@ router.get("/guardians", async (req, res): Promise<void> => {
         address: g.address,
         familyNumber: g.familyNumber,
         childrenCount: Number(count),
+        loginUsername: g.loginUsername ?? null,
+        loginPassword: g.loginPassword ?? null,
       });
     }),
   );

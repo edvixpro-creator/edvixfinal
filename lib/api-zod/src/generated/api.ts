@@ -29,7 +29,7 @@ export const GetMeResponse = zod.object({
   "id": zod.string(),
   "schoolId": zod.string(),
   "schoolName": zod.string(),
-  "role": zod.string(),
+  "role": zod.enum(['platform_owner', 'school_admin', 'teacher', 'student', 'parent']),
   "status": zod.string()
 })),
   "activeSchoolId": zod.string().nullish(),
@@ -60,7 +60,7 @@ export const SetContextResponse = zod.object({
   "id": zod.string(),
   "schoolId": zod.string(),
   "schoolName": zod.string(),
-  "role": zod.string(),
+  "role": zod.enum(['platform_owner', 'school_admin', 'teacher', 'student', 'parent']),
   "status": zod.string()
 })),
   "activeSchoolId": zod.string().nullish(),
@@ -1330,7 +1330,9 @@ export const ListGuardiansResponseItem = zod.object({
   "relation": zod.string().nullish(),
   "cnic": zod.string().nullish(),
   "familyNumber": zod.number().nullish(),
-  "childrenCount": zod.number()
+  "childrenCount": zod.number(),
+  "loginUsername": zod.string().nullish(),
+  "loginPassword": zod.string().nullish()
 })
 export const ListGuardiansResponse = zod.array(ListGuardiansResponseItem)
 

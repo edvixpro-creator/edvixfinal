@@ -3775,6 +3775,8 @@ components:
         cnic: { type: ["string", "null"] }
         familyNumber: { type: ["integer", "null"] }
         childrenCount: { type: integer }
+        loginUsername: { type: ["string", "null"] }
+        loginPassword: { type: ["string", "null"] }
       required: [id, schoolId, firstName, lastName, childrenCount]
     GuardianInput:
       type: object

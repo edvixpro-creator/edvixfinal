@@ -79,48 +79,70 @@ import { useToast } from "@/hooks/use-toast";
 import type { Guardian } from "@workspace/api-client-react";
 
 /* ── Login Popover ─────────────────────────────────────── */
-function LoginPopover({ cnic, name }: { cnic?: string | null; name: string }) {
+function LoginPopover({
+  loginUsername,
+  loginPassword,
+  name,
+}: {
+  loginUsername?: string | null;
+  loginPassword?: string | null;
+  name: string;
+}) {
   const [copied, setCopied] = useState<"user" | "pass" | null>(null);
-  const username = cnic?.trim() || "—";
-  const password = "parent123";
+  const username = loginUsername?.trim() || "—";
+  const password = loginPassword?.trim() || "—";
+  const hasCredentials = !!(loginUsername && loginPassword);
+
   const copy = (text: string, field: "user" | "pass") => {
+    if (text === "—") return;
     navigator.clipboard.writeText(text).then(() => {
       setCopied(field);
       setTimeout(() => setCopied(null), 1500);
     });
   };
+
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="h-7 w-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all" title="Login details">
+        <button
+          className={`h-7 w-7 flex items-center justify-center rounded-lg transition-all ${
+            hasCredentials
+              ? "text-indigo-500 bg-indigo-50 hover:bg-indigo-100"
+              : "text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
+          }`}
+          title="Login details"
+        >
           <KeyRound size={13} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-3 rounded-2xl shadow-lg">
         <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">App Login — {name}</p>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
-            <div>
-              <p className="text-[10px] text-slate-400 uppercase tracking-wide">Username (CNIC)</p>
-              <p className="text-sm font-mono font-semibold text-slate-700">{username}</p>
+        {!hasCredentials ? (
+          <p className="text-xs text-amber-600 bg-amber-50 rounded-xl px-3 py-2">
+            No login set. Student login credentials are assigned automatically on first mobile login.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase tracking-wide">Username</p>
+                <p className="text-sm font-mono font-semibold text-slate-700">{username}</p>
+              </div>
+              <button onClick={() => copy(username, "user")} className="text-slate-400 hover:text-indigo-500 transition-colors">
+                {copied === "user" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+              </button>
             </div>
-            <button onClick={() => copy(username, "user")} className="text-slate-400 hover:text-indigo-500 transition-colors">
-              {copied === "user" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-            </button>
-          </div>
-          <div className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
-            <div>
-              <p className="text-[10px] text-slate-400 uppercase tracking-wide">Password</p>
-              <p className="text-sm font-mono font-semibold text-slate-700">{password}</p>
+            <div className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase tracking-wide">Password</p>
+                <p className="text-sm font-mono font-semibold text-slate-700">{password}</p>
+              </div>
+              <button onClick={() => copy(password, "pass")} className="text-slate-400 hover:text-indigo-500 transition-colors">
+                {copied === "pass" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+              </button>
             </div>
-            <button onClick={() => copy(password, "pass")} className="text-slate-400 hover:text-indigo-500 transition-colors">
-              {copied === "pass" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-            </button>
           </div>
-        </div>
-        <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-          Default password is <span className="font-semibold text-slate-600">parent123</span>. Advise parents to change after first login.
-        </p>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -654,6 +676,7 @@ export default function FamilyListPage() {
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">WhatsApp</TableHead>
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">Students</TableHead>
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">T.Fee</TableHead>
+                <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">Login Details</TableHead>
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">Options</TableHead>
               </TableRow>
             </TableHeader>
@@ -690,7 +713,28 @@ export default function FamilyListPage() {
                         : <span className="text-slate-300">—</span>}
                     </TableCell>
                     <TableCell>
+                      {guardian.loginUsername && guardian.loginPassword ? (
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-slate-400 w-16 shrink-0">User:</span>
+                            <span className="text-xs font-mono font-semibold text-slate-700 truncate max-w-[100px]">{guardian.loginUsername}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-slate-400 w-16 shrink-0">Pass:</span>
+                            <span className="text-xs font-mono font-semibold text-indigo-600 truncate max-w-[100px]">{guardian.loginPassword}</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-amber-500 bg-amber-50 px-2 py-0.5 rounded-lg">Not set</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-1.5">
+                        <LoginPopover
+                          loginUsername={guardian.loginUsername}
+                          loginPassword={guardian.loginPassword}
+                          name={`${guardian.firstName} ${guardian.lastName}`}
+                        />
                         {/* WhatsApp */}
                         <button
                           title="WhatsApp guardian"
@@ -736,7 +780,7 @@ export default function FamilyListPage() {
               })}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={10} className="text-center py-14 text-slate-400">
+                  <TableCell colSpan={11} className="text-center py-14 text-slate-400">
                     {search ? `No families found matching "${search}"` : "No families found"}
                   </TableCell>
                 </TableRow>
