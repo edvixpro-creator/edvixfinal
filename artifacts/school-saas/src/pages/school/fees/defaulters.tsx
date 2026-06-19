@@ -3,16 +3,15 @@ import { RemarkBadge } from "@/components/remark-badge";
 import {
   useListDefaulters,
   useListClasses,
-  useListFeeStructures,
-  useApplyLateFines,
   getListFeeInvoicesQueryKey,
-  getListFeeStructuresQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -50,7 +49,8 @@ export default function DefaultersPage() {
   const [filterClass, setFilterClass] = useState("");
   const [minDays, setMinDays] = useState("0");
   const [fineDialogOpen, setFineDialogOpen] = useState(false);
-  const [fineStructureId, setFineStructureId] = useState("");
+  const [fineType, setFineType] = useState<"fixed" | "percentage">("fixed");
+  const [fineAmount, setFineAmount] = useState("");
   const [applyingFines, setApplyingFines] = useState(false);
 
   const { data: defaulters = [], isLoading } = useListDefaulters(
@@ -58,22 +58,33 @@ export default function DefaultersPage() {
     { query: { queryKey: ["defaulters", filterClass, minDays] } },
   );
   const { data: classes = [] } = useListClasses({ query: { queryKey: ["classes"] } });
-  const { data: structures = [] } = useListFeeStructures({ query: { queryKey: getListFeeStructuresQueryKey() } });
-
-  const applyLateFines = useApplyLateFines();
 
   async function handleApplyFines() {
-    if (!fineStructureId) { toast({ title: "Select a structure", variant: "destructive" }); return; }
+    const amt = parseFloat(fineAmount);
+    if (!fineAmount || isNaN(amt) || amt <= 0) {
+      toast({ title: "Enter a valid fine amount", variant: "destructive" }); return;
+    }
     setApplyingFines(true);
     try {
-      const res = await applyLateFines.mutateAsync({ structureId: fineStructureId });
+      const res = await fetch("/api/fees/apply-late-fines-bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          fineType,
+          fixedFineAmount: fineType === "fixed" ? amt : 0,
+          finePercentage: fineType === "percentage" ? amt : 0,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed");
       qc.invalidateQueries({ queryKey: getListFeeInvoicesQueryKey() });
       qc.invalidateQueries({ queryKey: ["defaulters"] });
-      toast({ title: `Late fines applied to ${(res as any).updated ?? 0} invoice(s)` });
+      toast({ title: `Late fines applied to ${data.updated ?? 0} invoice(s)` });
       setFineDialogOpen(false);
-      setFineStructureId("");
+      setFineAmount("");
     } catch (err: any) {
-      toast({ title: err?.response?.data?.error ?? "Failed to apply fines", variant: "destructive" });
+      toast({ title: err?.message ?? "Failed to apply fines", variant: "destructive" });
     } finally {
       setApplyingFines(false);
     }
@@ -82,8 +93,6 @@ export default function DefaultersPage() {
   const totalOutstanding = defaulters.reduce((s, d) => s + d.outstanding, 0);
   const totalFines = defaulters.reduce((s, d) => s + d.fineAmount, 0);
 
-  const fineStructures = structures.filter((s) => s.lateFineType);
-
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
@@ -91,7 +100,7 @@ export default function DefaultersPage() {
           <h1 className="text-3xl font-bold tracking-tight">Defaulters</h1>
           <p className="text-muted-foreground mt-1">Students with overdue fee payments.</p>
         </div>
-        <Button variant="outline" onClick={() => setFineDialogOpen(true)} disabled={fineStructures.length === 0}>
+        <Button variant="outline" onClick={() => setFineDialogOpen(true)} disabled={defaulters.length === 0}>
           <Zap className="w-4 h-4 mr-2" /> Apply Late Fines
         </Button>
       </div>
@@ -190,24 +199,37 @@ export default function DefaultersPage() {
       <Dialog open={fineDialogOpen} onOpenChange={setFineDialogOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Apply Late Fines</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Select a structure that has late fine settings configured.</p>
-          <Select value={fineStructureId} onValueChange={setFineStructureId}>
-            <SelectTrigger><SelectValue placeholder="Select structure" /></SelectTrigger>
-            <SelectContent>
-              {fineStructures.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name} — {s.lateFineType === "percent" ? `${s.lateFineAmount}%` : `$${s.lateFineAmount}`} after {s.lateFineAfterDays ?? 0} days
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <p className="text-sm text-muted-foreground">Apply a late fine to all unpaid invoices for current defaulters.</p>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Fine Type</Label>
+              <Select value={fineType} onValueChange={(v) => setFineType(v as "fixed" | "percentage")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fixed">Fixed Amount (Rs)</SelectItem>
+                  <SelectItem value="percentage">Percentage of Invoice (%)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">{fineType === "fixed" ? "Fine Amount (Rs)" : "Fine Percentage (%)"}</Label>
+              <Input
+                type="number"
+                min="0"
+                step={fineType === "fixed" ? "1" : "0.1"}
+                placeholder={fineType === "fixed" ? "e.g. 500" : "e.g. 5"}
+                value={fineAmount}
+                onChange={(e) => setFineAmount(e.target.value)}
+              />
+            </div>
+          </div>
           <div className="bg-amber-50 border border-amber-200 rounded-md p-3 text-sm text-amber-800 flex gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <p>This will update fineAmount on all unpaid invoices past the grace period for the selected structure.</p>
+            <p>This will add a late fine to all <strong>{defaulters.length}</strong> defaulter's unpaid invoices.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setFineDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleApplyFines} disabled={applyingFines}>
+            <Button onClick={handleApplyFines} disabled={applyingFines || !fineAmount}>
               <Zap className="w-4 h-4 mr-2" />
               {applyingFines ? "Applying…" : "Apply Fines"}
             </Button>

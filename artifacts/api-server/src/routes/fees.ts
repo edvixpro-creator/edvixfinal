@@ -619,7 +619,6 @@ router.post("/fees/apply-late-fines-bulk", requireRole("school_admin"), async (r
   if (!fineType || !["fixed", "percentage"].includes(fineType)) {
     res.status(400).json({ error: "Invalid fineType" }); return;
   }
-  const today = new Date().toISOString().slice(0, 10);
   const overdueInvoices = await db
     .select()
     .from(feeInvoicesTable)
@@ -627,7 +626,6 @@ router.post("/fees/apply-late-fines-bulk", requireRole("school_admin"), async (r
       and(
         eq(feeInvoicesTable.schoolId, ctx.schoolId!),
         ne(feeInvoicesTable.status, "paid"),
-        lt(feeInvoicesTable.dueDate, today),
       ),
     );
   let updated = 0;
