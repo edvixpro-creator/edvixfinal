@@ -10,13 +10,12 @@ import {
   getListSectionsQueryKey,
   useListSubjects,
   getListSubjectsQueryKey,
-  useListTerms,
-  getListTermsQueryKey,
 } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -70,7 +69,7 @@ export default function TeacherGradesPage() {
   const [classId, setClassId] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [subjectId, setSubjectId] = useState("");
-  const [termId, setTermId] = useState("");
+  const [totalMarksInput, setTotalMarksInput] = useState(""); // editable override
 
   const [localMarks, setLocalMarks] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Set<string>>(new Set());
@@ -84,16 +83,14 @@ export default function TeacherGradesPage() {
     query: { queryKey: getGetTeacherClassesQueryKey() },
   });
 
-  const { data: sections } = useListSections({
-    query: { queryKey: getListSectionsQueryKey() },
-  });
+  // Sections filtered to the selected class only
+  const { data: sections } = useListSections(
+    classId ? { classId } : undefined,
+    { query: { queryKey: getListSectionsQueryKey(classId ? { classId } : undefined), enabled: !!classId } },
+  );
 
   const { data: subjects } = useListSubjects({
     query: { queryKey: getListSubjectsQueryKey() },
-  });
-
-  const { data: terms } = useListTerms({
-    query: { queryKey: getListTermsQueryKey() },
   });
 
   // Exams for this class (includes school-wide exams with null classId)
@@ -102,15 +99,13 @@ export default function TeacherGradesPage() {
     { query: { queryKey: getListExamsQueryKey({ classId: classId || undefined }), enabled: !!classId } },
   );
 
-  // Client-side match: find exams that fit the selected section/subject/term
+  // Client-side filter by section and subject
   const matchedExams = (exams ?? []).filter((e) => {
     if (sectionId && e.sectionId && e.sectionId !== sectionId) return false;
     if (subjectId && e.subjectId && e.subjectId !== subjectId) return false;
-    if (termId && e.termId && e.termId !== termId) return false;
     return true;
   });
 
-  // Auto-select if exactly one match; reset if no longer valid
   const [examId, setExamId] = useState("");
   useEffect(() => {
     if (matchedExams.length === 1) {
@@ -118,11 +113,24 @@ export default function TeacherGradesPage() {
     } else if (!matchedExams.find((e) => e.id === examId)) {
       setExamId("");
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchedExams.map((e) => e.id).join(",")]);
 
-  // The resolved exam
   const resolvedExam = matchedExams.find((e) => e.id === examId) ?? null;
-  const maxMarks = resolvedExam?.maxMarks ?? null;
+
+  // Seed totalMarksInput when exam resolves (only if not yet set by user)
+  const prevExamId = useRef("");
+  useEffect(() => {
+    if (examId !== prevExamId.current) {
+      prevExamId.current = examId;
+      if (resolvedExam) setTotalMarksInput(String(resolvedExam.maxMarks));
+      else setTotalMarksInput("");
+    }
+  }, [examId, resolvedExam]);
+
+  const maxMarks = totalMarksInput.trim() !== "" && !isNaN(Number(totalMarksInput))
+    ? Number(totalMarksInput)
+    : resolvedExam?.maxMarks ?? null;
 
   const { data: roster, isLoading: rosterLoading } = useQuery<GradeRoster>({
     queryKey: gradeRosterKey(examId, classId),
@@ -136,10 +144,7 @@ export default function TeacherGradesPage() {
     enabled: !!examId && !!classId,
   });
 
-  // Filter roster entries by section if selected
-  const rosterEntries = sectionId && roster
-    ? roster.entries  // server already filtered by classId; section filter is client-side if needed
-    : (roster?.entries ?? []);
+  const rosterEntries = roster?.entries ?? [];
 
   useEffect(() => {
     if (!roster) return;
@@ -182,11 +187,7 @@ export default function TeacherGradesPage() {
           ...old,
           entries: old.entries.map((e) =>
             e.studentId === studentId
-              ? {
-                  ...e,
-                  marks,
-                  grade: marks != null && maxMarks ? gradeLetter((marks / maxMarks) * 100) : null,
-                }
+              ? { ...e, marks, grade: marks != null && maxMarks ? gradeLetter((marks / maxMarks) * 100) : null }
               : e
           ),
         };
@@ -212,10 +213,6 @@ export default function TeacherGradesPage() {
   }, [saveStudent]);
 
   if (!isEnabled("teacher", "grades")) return <ModuleDisabledPage />;
-
-  const resetFilters = () => {
-    setClassId(""); setSectionId(""); setSubjectId(""); setTermId(""); setExamId("");
-  };
 
   // Stats
   const validMarks = rosterEntries
@@ -249,13 +246,14 @@ export default function TeacherGradesPage() {
       </div>
 
       {/* Filter panel */}
-      <div className="bg-white border rounded-xl p-4 shadow-sm space-y-3">
+      <div className="bg-white border rounded-xl p-4 shadow-sm">
         <div className="flex flex-wrap gap-3 items-end">
+
           {/* Class */}
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground font-medium">Class</Label>
             {classesLoading ? <Skeleton className="h-9 w-36" /> : (
-              <Select value={classId} onValueChange={(v) => { setClassId(v); setSectionId(""); setSubjectId(""); setTermId(""); setExamId(""); }}>
+              <Select value={classId} onValueChange={(v) => { setClassId(v); setSectionId(""); setSubjectId(""); setExamId(""); }}>
                 <SelectTrigger className="w-36 h-9"><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
                   {classes?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -264,7 +262,7 @@ export default function TeacherGradesPage() {
             )}
           </div>
 
-          {/* Section */}
+          {/* Section — filtered to selected class */}
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground font-medium">Section</Label>
             <Select value={sectionId || "all"} onValueChange={(v) => setSectionId(v === "all" ? "" : v)} disabled={!classId}>
@@ -288,27 +286,19 @@ export default function TeacherGradesPage() {
             </Select>
           </div>
 
-          {/* Term */}
+          {/* Total Marks — editable */}
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground font-medium">Term</Label>
-            <Select value={termId || "all"} onValueChange={(v) => setTermId(v === "all" ? "" : v)} disabled={!classId}>
-              <SelectTrigger className="w-36 h-9"><SelectValue placeholder="All" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                {terms?.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <Label className="text-xs text-muted-foreground font-medium">Total Marks</Label>
+            <Input
+              type="number"
+              min={1}
+              value={totalMarksInput}
+              onChange={(e) => setTotalMarksInput(e.target.value)}
+              placeholder="e.g. 100"
+              disabled={!classId}
+              className="w-28 h-9 text-sm font-semibold"
+            />
           </div>
-
-          {/* Total Marks badge */}
-          {maxMarks != null && (
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground font-medium">Total Marks</Label>
-              <div className="h-9 flex items-center px-3 rounded-md border bg-[#1e3a5f]/5 border-[#1e3a5f]/20">
-                <span className="text-sm font-bold text-[#1e3a5f]">{maxMarks}</span>
-              </div>
-            </div>
-          )}
 
           {/* Multiple exam matches — let teacher pick */}
           {matchedExams.length > 1 && (
@@ -332,7 +322,7 @@ export default function TeacherGradesPage() {
 
         {/* Matched exam chip */}
         {examId && resolvedExam && matchedExams.length === 1 && (
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-2 pt-3">
             <span className="text-xs text-muted-foreground">Exam:</span>
             <Badge variant="secondary" className="text-xs font-medium">{resolvedExam.name}</Badge>
           </div>
@@ -340,7 +330,7 @@ export default function TeacherGradesPage() {
 
         {/* No exam found hint */}
         {classId && matchedExams.length === 0 && (
-          <p className="text-xs text-amber-600">
+          <p className="text-xs text-amber-600 pt-2">
             No exam found for the selected filters. Ask the admin to create an exam for this class.
           </p>
         )}
@@ -426,8 +416,7 @@ export default function TeacherGradesPage() {
                 const isSaving = saving.has(entry.studentId);
                 const isSaved = saved.has(entry.studentId);
                 const pct = parsedMark != null && maxMarks ? (parsedMark / maxMarks) * 100 : null;
-                const gradeColor =
-                  pct == null ? "" : pct >= 80 ? "text-green-600" : pct >= 60 ? "text-amber-600" : "text-red-500";
+                const gradeColor = pct == null ? "" : pct >= 80 ? "text-green-600" : pct >= 60 ? "text-amber-600" : "text-red-500";
 
                 return (
                   <TableRow key={entry.studentId} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
