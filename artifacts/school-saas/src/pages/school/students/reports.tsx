@@ -84,12 +84,13 @@ const REPORT_COLS: Record<string, ColDef[]> = {
     { id: "enrolled_at", label: "Enrolled"       },
   ],
   discount:   [
-    { id: "student",    label: "Student" },
-    { id: "invoice",    label: "Invoice" },
-    { id: "conc_type",  label: "Type"    },
-    { id: "amount",     label: "Amount"  },
-    { id: "reason",     label: "Reason"  },
-    { id: "date",       label: "Date"    },
+    { id: "student",      label: "Student"      },
+    { id: "invoice",      label: "Invoice"      },
+    { id: "total_amount", label: "Invoice Amt"  },
+    { id: "discount_amt", label: "Discount"     },
+    { id: "net_amount",   label: "Net Payable"  },
+    { id: "month",        label: "Month"        },
+    { id: "date",         label: "Date"         },
   ],
   coaching:   [
     { id: "student",  label: "Student"  },
@@ -488,17 +489,42 @@ export default function StudentReportsPage() {
     return db.localeCompare(da);
   }), [admissionList, withdrawalList]);
 
-  const invoiceStudentIds = useMemo(() => new Set(allInvoices.map((i) => i.studentId)), [allInvoices]);
+  // Build per-student fee totals from invoices to find free students (100% fee waived)
+  const studentFeeMap = useMemo(() => {
+    const m = new Map<string, { amount: number; concession: number }>();
+    for (const inv of allInvoices) {
+      const cur = m.get(inv.studentId) ?? { amount: 0, concession: 0 };
+      cur.amount    += Number(inv.amount ?? 0);
+      cur.concession += Number(inv.concessionAmount ?? 0);
+      m.set(inv.studentId, cur);
+    }
+    return m;
+  }, [allInvoices]);
+
   const freeStudents = useMemo(() =>
-    filterStudents.filter((s) => s.status === "active" && !invoiceStudentIds.has(s.id)),
-    [filterStudents, invoiceStudentIds],
+    filterStudents.filter((s) => {
+      if (s.status !== "active") return false;
+      const fees = studentFeeMap.get(s.id);
+      // No invoices at all → free
+      if (!fees) return true;
+      // All invoices fully covered by concession → free
+      return fees.amount > 0 && fees.concession >= fees.amount;
+    }),
+    [filterStudents, studentFeeMap],
   );
 
-  const filteredConcessions = useMemo(() => {
-    if (!filterSearch) return concessions;
-    const q = filterSearch.toLowerCase();
-    return concessions.filter((c) => c.studentName?.toLowerCase().includes(q));
-  }, [concessions, filterSearch]);
+  // Discount rows: invoices where concession_amount > 0 (source of truth)
+  const discountRows = useMemo(() => {
+    let rows = allInvoices.filter((inv) => Number(inv.concessionAmount ?? 0) > 0);
+    if (filterSearch) {
+      const q = filterSearch.toLowerCase();
+      rows = rows.filter((inv) =>
+        (inv.studentName ?? "").toLowerCase().includes(q) ||
+        (inv.admissionNo ?? "").toLowerCase().includes(q),
+      );
+    }
+    return rows;
+  }, [allInvoices, filterSearch]);
 
   const filteredCoaching = useMemo(() => {
     if (!filterSearch) return coachingRecords;
@@ -606,15 +632,16 @@ export default function StudentReportsPage() {
           }),
         );
       case "discount":
-        return filteredConcessions.map((c) =>
+        return discountRows.map((inv) =>
           cols.map((col) => {
             const m: Record<string, string> = {
-              student:   c.studentName ?? "",
-              invoice:   c.invoiceDescription ?? "",
-              conc_type: c.type,
-              amount:    c.type === "percent" ? `${c.amount}%` : `PKR ${Number(c.amount).toLocaleString()}`,
-              reason:    c.reason ?? "",
-              date:      fmtDate(c.createdAt),
+              student:      inv.studentName ?? "",
+              invoice:      inv.description ?? "",
+              total_amount: `PKR ${Number(inv.amount).toLocaleString()}`,
+              discount_amt: `PKR ${Number(inv.concessionAmount).toLocaleString()}`,
+              net_amount:   `PKR ${Number(inv.netDue ?? (inv.amount - inv.concessionAmount)).toLocaleString()}`,
+              month:        inv.month ?? "—",
+              date:         fmtDate(inv.createdAt as unknown as string),
             };
             return m[col.id] ?? "";
           }),
@@ -652,8 +679,8 @@ export default function StudentReportsPage() {
     { id: "admission",  label: "Student Admission Report",      desc: "All admitted students sorted by date",     icon: UserPlus,      from: "from-emerald-100",to: "to-emerald-200",iconText: "text-emerald-600",count: list.length },
     { id: "withdrawal", label: "Student Withdrawal Report",     desc: "Withdrawn students with exit dates",       icon: UserX,         from: "from-red-100",    to: "to-red-200",    iconText: "text-red-500",    count: withdrawn },
     { id: "adm-wd",    label: "Admissions / Withdrawal Report", desc: "Combined admission & withdrawal activity", icon: ArrowLeftRight,from: "from-amber-100",  to: "to-orange-200", iconText: "text-amber-600",  count: list.length + withdrawn },
-    { id: "free",       label: "Free Students Report",          desc: "Active students with no fee invoices",     icon: UserCheck,     from: "from-teal-100",   to: "to-teal-200",   iconText: "text-teal-600",   count: freeStudents.length },
-    { id: "discount",   label: "Student Discount Report",       desc: "Students receiving fee concessions",       icon: Tag,           from: "from-violet-100", to: "to-violet-200", iconText: "text-violet-600", count: concessions.length },
+    { id: "free",       label: "Free Students Report",          desc: "Active students with 100% fee concession", icon: UserCheck,     from: "from-teal-100",   to: "to-teal-200",   iconText: "text-teal-600",   count: freeStudents.length },
+    { id: "discount",   label: "Student Discount Report",       desc: "Students receiving fee discounts",         icon: Tag,           from: "from-violet-100", to: "to-violet-200", iconText: "text-violet-600", count: discountRows.length },
     { id: "coaching",   label: "Extra Coaching Report",         desc: "Students enrolled in extra coaching",      icon: Dumbbell,      from: "from-pink-100",   to: "to-rose-200",   iconText: "text-pink-600",   count: coachingRecords.length },
   ];
 
@@ -1111,7 +1138,7 @@ export default function StudentReportsPage() {
                 classes={classes}
                 {...fpProps}
                 showClassFilter={false} showGenderFilter={false} showStatusFilter={false}
-                resultCount={filteredConcessions.length}
+                resultCount={discountRows.length}
                 onPrint={() => handlePrint(activeReport)}
                 onDownload={() => handleDownload(activeReport)}
               />
@@ -1119,39 +1146,41 @@ export default function StudentReportsPage() {
                 <div className="bg-gradient-to-r from-violet-600 to-purple-700 px-5 py-4 flex items-center justify-between">
                   <div>
                     <p className="text-white font-bold">Student Discount Report</p>
-                    <p className="text-violet-100 text-xs mt-0.5">Fee concessions granted to students</p>
+                    <p className="text-violet-100 text-xs mt-0.5">Students receiving fee discounts</p>
                   </div>
-                  <span className="bg-white/20 text-white text-sm font-bold px-3 py-1 rounded-full">{filteredConcessions.length} Records</span>
+                  <span className="bg-white/20 text-white text-sm font-bold px-3 py-1 rounded-full">{discountRows.length} Records</span>
                 </div>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200">
-                      {vc["student"]   && <th className={`${thCls} text-left px-5`}>Student</th>}
-                      {vc["invoice"]   && <th className={`${thCls} text-left px-5`}>Invoice</th>}
-                      {vc["conc_type"] && <th className={`${thCls} text-left px-5`}>Type</th>}
-                      {vc["amount"]    && <th className={`${thCls} text-right px-5`}>Amount</th>}
-                      {vc["reason"]    && <th className={`${thCls} text-left px-5`}>Reason</th>}
-                      {vc["date"]      && <th className={`${thCls} text-left px-5`}>Date</th>}
+                      {vc["student"]      && <th className={`${thCls} text-left px-5`}>Student</th>}
+                      {vc["invoice"]      && <th className={`${thCls} text-left px-5`}>Invoice</th>}
+                      {vc["total_amount"] && <th className={`${thCls} text-right px-5`}>Invoice Amt</th>}
+                      {vc["discount_amt"] && <th className={`${thCls} text-right px-5`}>Discount</th>}
+                      {vc["net_amount"]   && <th className={`${thCls} text-right px-5`}>Net Payable</th>}
+                      {vc["month"]        && <th className={`${thCls} text-left px-5`}>Month</th>}
+                      {vc["date"]         && <th className={`${thCls} text-left px-5`}>Date</th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredConcessions.map((c, i) => (
-                      <tr key={c.id} className={`${i%2===0?"bg-white":"bg-slate-50/50"} hover:bg-violet-50/30 transition-colors`}>
-                        {vc["student"]   && <td className="px-5 py-3 font-medium text-slate-800">{c.studentName}</td>}
-                        {vc["invoice"]   && <td className="px-5 py-3 text-slate-500">{c.invoiceDescription ?? "—"}</td>}
-                        {vc["conc_type"] && (
-                          <td className="px-5 py-3">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${
-                              c.type === "percent" ? "bg-violet-50 text-violet-700 border-violet-100" : "bg-blue-50 text-blue-700 border-blue-100"
-                            }`}>{c.type}</span>
+                    {discountRows.map((inv, i) => (
+                      <tr key={inv.id} className={`${i%2===0?"bg-white":"bg-slate-50/50"} hover:bg-violet-50/30 transition-colors`}>
+                        {vc["student"]      && <td className="px-5 py-3 font-medium text-slate-800">{inv.studentName}</td>}
+                        {vc["invoice"]      && <td className="px-5 py-3 text-slate-500">{inv.description}</td>}
+                        {vc["total_amount"] && <td className="px-5 py-3 text-right text-slate-600">PKR {Number(inv.amount).toLocaleString()}</td>}
+                        {vc["discount_amt"] && (
+                          <td className="px-5 py-3 text-right">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border bg-violet-50 text-violet-700 border-violet-100">
+                              − PKR {Number(inv.concessionAmount).toLocaleString()}
+                            </span>
                           </td>
                         )}
-                        {vc["amount"]    && <td className="px-5 py-3 text-right font-semibold text-slate-700">{c.type === "percent" ? `${c.amount}%` : `PKR ${Number(c.amount).toLocaleString()}`}</td>}
-                        {vc["reason"]    && <td className="px-5 py-3 text-slate-500">{c.reason ?? "—"}</td>}
-                        {vc["date"]      && <td className="px-5 py-3 text-slate-600">{fmtDate(c.createdAt)}</td>}
+                        {vc["net_amount"]   && <td className="px-5 py-3 text-right font-semibold text-slate-800">PKR {Number(inv.netDue ?? (inv.amount - inv.concessionAmount)).toLocaleString()}</td>}
+                        {vc["month"]        && <td className="px-5 py-3 text-slate-600">{inv.month ?? "—"}</td>}
+                        {vc["date"]         && <td className="px-5 py-3 text-slate-600">{fmtDate(inv.createdAt as unknown as string)}</td>}
                       </tr>
                     ))}
-                    {filteredConcessions.length === 0 && <tr><td colSpan={6} className="text-center py-10 text-slate-400 text-sm">No discount records</td></tr>}
+                    {discountRows.length === 0 && <tr><td colSpan={7} className="text-center py-10 text-slate-400 text-sm">No discount records found</td></tr>}
                   </tbody>
                 </table>
               </div>
