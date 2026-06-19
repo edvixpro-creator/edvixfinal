@@ -53,7 +53,7 @@ function gradeRosterKey(examId: string, classId: string) {
   return ["grade-roster", examId, classId];
 }
 
-function gradeLetter(pct: number, passingPct = 33) {
+function gradeLetter(pct: number, passingPct = 40) {
   if (pct >= 90) return "A+";
   if (pct >= 80) return "A";
   if (pct >= 70) return "B";
@@ -138,13 +138,14 @@ export default function TeacherGradesPage() {
     ? Number(totalMarksInput)
     : resolvedExam?.maxMarks ?? null;
 
-  // Passing marks and % — prefer local input, then exam field, then 33% fallback
+  // Passing marks/% — prefer local input, then the exam's configured passingMarks
+  // (set at exam creation), then 40% of maxMarks (matches the server's fallback)
   const passingMarksNum = passingMarksInput.trim() !== "" && !isNaN(Number(passingMarksInput))
     ? Number(passingMarksInput)
-    : resolvedExam?.passingMarks ?? null;
+    : resolvedExam?.passingMarks ?? (maxMarks != null ? maxMarks * 0.4 : null);
   const passingPct = passingMarksNum != null && maxMarks
     ? Math.round((passingMarksNum / maxMarks) * 100)
-    : 33;
+    : 40;
 
   const { data: roster, isLoading: rosterLoading } = useQuery<GradeRoster>({
     queryKey: gradeRosterKey(examId, classId),
