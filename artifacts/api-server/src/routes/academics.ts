@@ -97,6 +97,7 @@ async function teacherHandlesClass(
     );
   if (!cls) return false;
   if (cls.classTeacherId === ctx.staffId) return true;
+  if (cls.inchargeId === ctx.staffId) return true;
   const conds = [
     eq(timetableTable.schoolId, ctx.schoolId!),
     eq(timetableTable.classId, classId),
