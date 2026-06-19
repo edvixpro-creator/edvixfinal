@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Staff } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +39,106 @@ export default function Settlement({ staff }: Props) {
   const { data: holds = [] } = useQuery({ queryKey: ["security-holds"], queryFn: () => apiFetch("/api/security-holds") });
   const { data: loans = [] } = useQuery({ queryKey: ["loans-all"], queryFn: () => apiFetch("/api/loans") });
   const invalidate = () => qc.invalidateQueries({ queryKey: ["settlements"] });
+
+  const [schoolInfo, setSchoolInfo] = useState<{ name: string; phone: string | null; address: string | null; email: string | null; logoUrl: string | null }>({ name: "", phone: null, address: null, email: null, logoUrl: null });
+  useEffect(() => {
+    fetch("/api/me").then(r => r.json()).then((me: any) => {
+      setSchoolInfo(s => ({ ...s, name: me.activeSchoolName ?? "", phone: me.activeSchoolPhone ?? null, logoUrl: me.activeSchoolLogoUrl ?? null }));
+    }).catch(() => {});
+    fetch("/api/campus-settings").then(r => r.json()).then((d: any) => {
+      setSchoolInfo(s => ({ ...s, address: d.address ?? null, email: d.email ?? null, phone: s.phone ?? d.phone ?? null }));
+    }).catch(() => {});
+  }, []);
+
+  function handlePrintSettlement(rec: any) {
+    const si = schoolInfo;
+    const logoHtml = si.logoUrl
+      ? `<img src="${si.logoUrl}" style="height:64px;width:64px;object-fit:contain;border-radius:8px;" />`
+      : `<div style="height:64px;width:64px;background:#1e3a5f;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:700;">${(si.name || "S").charAt(0)}</div>`;
+    const rows: [string, number, string][] = [
+      ["Pending Salary", rec.pendingSalary ?? 0, "credit"],
+      ["Security Hold Return", rec.securityHoldBalance ?? 0, "credit"],
+      ["Gratuity", rec.gratuity ?? 0, "credit"],
+      ["Loan Deduction", rec.loanBalance ?? 0, "debit"],
+      ["Other Deductions", rec.otherDeductions ?? 0, "debit"],
+    ];
+    const rowsHtml = rows.map(([lbl, val, type]) =>
+      `<tr style="border-bottom:1px solid #e5e7eb;">
+        <td style="padding:7px 8px 7px 0;color:#444">${lbl}</td>
+        <td style="padding:7px 0;text-align:right;color:${type === "credit" ? "#16a34a" : "#dc2626"};font-weight:500">${type === "credit" ? "+" : "-"}PKR ${Number(val).toLocaleString()}</td>
+      </tr>`).join("");
+    const net = rec.netSettlement ?? 0;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Final Settlement</title>
+<style>
+  * { margin:0;padding:0;box-sizing:border-box; }
+  body { font-family: Arial, sans-serif; font-size: 13px; color: #111; background:#fff; }
+  @page { size: A4; margin: 18mm 15mm; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  .header { background: #1e3a5f; color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 18px; border-radius: 8px 8px 0 0; }
+  .school-name { font-size: 20px; font-weight: 700; }
+  .school-meta { font-size: 11px; opacity: 0.85; margin-top: 3px; }
+  .title-bar { background: #f0f4fa; border: 1px solid #dde3ef; border-top: none; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .title-bar h2 { font-size: 15px; font-weight: 700; letter-spacing: 1px; color: #1e3a5f; }
+  .section { padding: 14px 24px; border: 1px solid #dde3ef; border-top: none; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; font-size: 12px; }
+  .info-grid .lbl { color: #777; }
+  .info-grid .val { font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .net-bar { background: #1e3a5f; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; border-radius: 0 0 8px 8px; }
+  .net-bar .label { font-size: 13px; font-weight: 700; }
+  .net-bar .amount { font-size: 18px; font-weight: 700; }
+  .sig { display: flex; justify-content: space-between; font-size: 11px; color: #555; padding-top: 32px; }
+  .sig-line { border-top: 1px solid #999; width: 160px; padding-top: 4px; text-align: center; }
+  .footer-note { font-size: 10px; color: #aaa; text-align: center; margin-top: 14px; }
+</style>
+</head><body>
+<div class="wrap">
+  <div class="header">
+    ${logoHtml}
+    <div>
+      <div class="school-name">${si.name || "School"}</div>
+      <div class="school-meta">
+        ${si.address ? si.address + " &nbsp;|&nbsp; " : ""}${si.phone ? "Phone: " + si.phone : ""}${si.email ? " &nbsp;|&nbsp; " + si.email : ""}
+      </div>
+    </div>
+  </div>
+  <div class="title-bar">
+    <h2>FINAL SETTLEMENT STATEMENT</h2>
+    <span style="font-size:12px;color:#555">Date: ${rec.settlementDate ?? new Date().toLocaleDateString()}</span>
+  </div>
+  <div class="section">
+    <div class="info-grid">
+      <div><span class="lbl">Employee: </span><span class="val">${rec.staffName ?? "—"}</span></div>
+      <div><span class="lbl">Last Working Day: </span><span class="val">${rec.lastWorkingDay ?? "—"}</span></div>
+      <div><span class="lbl">Status: </span><span class="val" style="text-transform:capitalize">${rec.status ?? "—"}</span></div>
+      ${rec.settlementDate ? `<div><span class="lbl">Settlement Date: </span><span class="val">${rec.settlementDate}</span></div>` : ""}
+    </div>
+  </div>
+  <div class="section">
+    <table>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+    ${rec.notes ? `<p style="font-size:11px;color:#666;margin-top:10px;padding-top:8px;border-top:1px solid #e5e7eb">Notes: ${rec.notes}</p>` : ""}
+  </div>
+  <div class="net-bar">
+    <span class="label">NET SETTLEMENT</span>
+    <span class="amount" style="color:${net >= 0 ? "#86efac" : "#fca5a5"}">PKR ${net.toLocaleString()}</span>
+  </div>
+  <div class="sig">
+    <div class="sig-line">Employee Signature</div>
+    <div class="sig-line">Accounts Officer</div>
+    <div class="sig-line">Principal / Director</div>
+  </div>
+  <div class="footer-note">Generated: ${new Date().toLocaleDateString()} &nbsp;|&nbsp; This is a computer-generated document.</div>
+</div>
+<script>window.onload = () => { window.print(); }<\/script>
+</body></html>`;
+    const w = window.open("", "_blank", "width=750,height=900");
+    if (w) { w.document.write(html); w.document.close(); }
+  }
 
   const createMut = useMutation({
     mutationFn: (data: any) => apiFetch("/api/settlements", { method: "POST", body: JSON.stringify(data) }),
@@ -294,7 +394,7 @@ export default function Settlement({ staff }: Props) {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setPrintTarget(null)}>Close</Button>
-              <Button onClick={() => window.print()} className="gap-1.5"><Printer size={14} /> Print</Button>
+              <Button onClick={() => handlePrintSettlement(printTarget)} className="gap-1.5"><Printer size={14} /> Print Letterhead</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

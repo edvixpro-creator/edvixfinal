@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Staff } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,6 +59,16 @@ export default function PayrollProcessing({ staff }: Props) {
   const { data: structures = [] } = useQuery({ queryKey: ["salary-structures"], queryFn: () => apiFetch("/api/salary-structures") });
   const { data: loans = [] } = useQuery({ queryKey: ["loans-all"], queryFn: () => apiFetch("/api/loans") });
 
+  const [schoolInfo, setSchoolInfo] = useState<{ name: string; phone: string | null; address: string | null; email: string | null; logoUrl: string | null }>({ name: "", phone: null, address: null, email: null, logoUrl: null });
+  useEffect(() => {
+    fetch("/api/me").then(r => r.json()).then((me: any) => {
+      setSchoolInfo(s => ({ ...s, name: me.activeSchoolName ?? "", phone: me.activeSchoolPhone ?? null, logoUrl: me.activeSchoolLogoUrl ?? null }));
+    }).catch(() => {});
+    fetch("/api/campus-settings").then(r => r.json()).then((d: any) => {
+      setSchoolInfo(s => ({ ...s, address: d.address ?? null, email: d.email ?? null, phone: s.phone ?? d.phone ?? null }));
+    }).catch(() => {});
+  }, []);
+
   const invalidate = () => qc.invalidateQueries({ queryKey: ["payroll-records"] });
 
   const advanceStatus = useMutation({
@@ -115,6 +125,106 @@ export default function PayrollProcessing({ staff }: Props) {
   function openAI(r: any) {
     setAiStaff(r.staffId);
     setAiOpen(true);
+  }
+
+  function handlePrintSlip(rec: any, earnRows: [string, number, boolean][], dedRows: [string, number, string][], totalDed: number) {
+    const si = schoolInfo;
+    const logoHtml = si.logoUrl
+      ? `<img src="${si.logoUrl}" style="height:64px;width:64px;object-fit:contain;border-radius:8px;" />`
+      : `<div style="height:64px;width:64px;background:#1e3a5f;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:700;">${(si.name || "S").charAt(0)}</div>`;
+    const netSal = rec.netSalary ?? 0;
+    const earnHtml = earnRows.map(([lbl, val, bold]) =>
+      `<tr style="${bold ? "font-weight:700;border-top:1px solid #e5e7eb;" : ""}">
+        <td style="padding:4px 8px 4px 0;color:${bold ? "#111" : "#555"}">${lbl}</td>
+        <td style="padding:4px 0;text-align:right;color:${bold ? "#111" : "#333"}">PKR ${Number(val).toLocaleString()}</td>
+      </tr>`).join("");
+    const dedHtml = dedRows.map(([lbl, val]) =>
+      `<tr>
+        <td style="padding:4px 8px 4px 0;color:#555">${lbl}</td>
+        <td style="padding:4px 0;text-align:right;color:#dc2626">PKR ${Number(val).toLocaleString()}</td>
+      </tr>`).join("") +
+      `<tr style="font-weight:700;border-top:1px solid #e5e7eb;">
+        <td style="padding:4px 8px 4px 0">Total Deductions</td>
+        <td style="padding:4px 0;text-align:right;color:#dc2626">PKR ${totalDed.toLocaleString()}</td>
+      </tr>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Salary Slip</title>
+<style>
+  * { margin:0;padding:0;box-sizing:border-box; }
+  body { font-family: Arial, sans-serif; font-size: 13px; color: #111; background:#fff; }
+  @page { size: A4; margin: 18mm 15mm; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  .header { background: #1e3a5f; color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 18px; border-radius: 8px 8px 0 0; }
+  .school-name { font-size: 20px; font-weight: 700; letter-spacing: 0.3px; }
+  .school-meta { font-size: 11px; opacity: 0.85; margin-top: 3px; }
+  .title-bar { background: #f0f4fa; border: 1px solid #dde3ef; border-top: none; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .title-bar h2 { font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #1e3a5f; }
+  .title-bar .month { font-size: 12px; color: #555; }
+  .section { padding: 14px 24px; border: 1px solid #dde3ef; border-top: none; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; font-size: 12px; }
+  .info-grid .lbl { color: #777; }
+  .info-grid .val { font-weight: 600; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+  .col-head { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 2px solid currentColor; }
+  .col-head.earn { color: #16a34a; }
+  .col-head.ded { color: #dc2626; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .net-bar { background: #1e3a5f; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; border-radius: 0 0 8px 8px; }
+  .net-bar .label { font-size: 13px; font-weight: 700; letter-spacing: 0.5px; }
+  .net-bar .amount { font-size: 18px; font-weight: 700; }
+  .sig { display: flex; justify-content: space-between; font-size: 11px; color: #555; padding-top: 32px; }
+  .sig-line { border-top: 1px solid #999; width: 160px; padding-top: 4px; text-align: center; }
+  .footer-note { font-size: 10px; color: #aaa; text-align: center; margin-top: 14px; }
+</style>
+</head><body>
+<div class="wrap">
+  <div class="header">
+    ${logoHtml}
+    <div>
+      <div class="school-name">${si.name || "School"}</div>
+      <div class="school-meta">
+        ${si.address ? si.address + " &nbsp;|&nbsp; " : ""}${si.phone ? "Phone: " + si.phone : ""}${si.email ? " &nbsp;|&nbsp; " + si.email : ""}
+      </div>
+    </div>
+  </div>
+  <div class="title-bar">
+    <h2>SALARY SLIP</h2>
+    <span class="month">${monthLabel(rec.month)}</span>
+  </div>
+  <div class="section">
+    <div class="info-grid">
+      <div><span class="lbl">Employee: </span><span class="val">${rec.staffName ?? "—"}</span></div>
+      <div><span class="lbl">Month: </span><span class="val">${monthLabel(rec.month)}</span></div>
+      <div><span class="lbl">Present Days: </span><span class="val">${rec.presentDays ?? "—"} / ${rec.attendanceDays ?? "—"}</span></div>
+      <div><span class="lbl">Status: </span><span class="val" style="text-transform:capitalize">${rec.status}</span></div>
+      ${rec.paidAt ? `<div><span class="lbl">Paid On: </span><span class="val">${new Date(rec.paidAt).toLocaleDateString()}</span></div>` : ""}
+    </div>
+  </div>
+  <div class="section cols">
+    <div>
+      <div class="col-head earn">Earnings</div>
+      <table><tbody>${earnHtml}</tbody></table>
+    </div>
+    <div>
+      <div class="col-head ded">Deductions</div>
+      <table><tbody>${dedHtml}</tbody></table>
+    </div>
+  </div>
+  <div class="net-bar">
+    <span class="label">NET SALARY</span>
+    <span class="amount">PKR ${netSal.toLocaleString()}</span>
+  </div>
+  <div class="sig">
+    <div class="sig-line">Employee Signature</div>
+    <div class="sig-line">Accounts Officer</div>
+    <div class="sig-line">Principal / Director</div>
+  </div>
+  <div class="footer-note">Generated: ${new Date().toLocaleDateString()} &nbsp;|&nbsp; This is a computer-generated document.</div>
+</div>
+<script>window.onload = () => { window.print(); }<\/script>
+</body></html>`;
+    const w = window.open("", "_blank", "width=800,height=900");
+    if (w) { w.document.write(html); w.document.close(); }
   }
 
   const aiStaffRecord = staff.find((s) => s.id === aiStaff) as any;
@@ -414,7 +524,7 @@ export default function PayrollProcessing({ staff }: Props) {
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setPrintRecord(null)}>Close</Button>
-                <Button onClick={() => window.print()} className="gap-1.5"><Printer size={14} /> Print</Button>
+                <Button onClick={() => handlePrintSlip(printRecord, earnRows, dedRows, totalDed)} className="gap-1.5"><Printer size={14} /> Print Letterhead</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
