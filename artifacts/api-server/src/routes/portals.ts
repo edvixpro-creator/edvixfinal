@@ -78,7 +78,7 @@ async function staffAssessmentScore(staffId: string): Promise<{ score: number | 
     .limit(1);
   if (!latest || latest.overallPercent == null) return { score: null, grade: null };
   return {
-    score: Math.round(latest.overallPercent),
+    score: parseFloat(latest.overallPercent.toFixed(2)),
     grade: latest.overallGrade ?? null,
   };
 }

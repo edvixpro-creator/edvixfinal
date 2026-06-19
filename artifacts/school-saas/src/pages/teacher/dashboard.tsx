@@ -277,7 +277,7 @@ export default function TeacherDashboard() {
               <div className="text-right bg-white/90 backdrop-blur-sm rounded-xl px-3 py-1.5 shadow-sm">
                 {s.assessmentScore != null ? (
                   <div className="flex items-baseline gap-1.5 justify-end">
-                    <p className="text-xl font-black text-violet-600">{s.assessmentScore}%</p>
+                    <p className="text-xl font-black text-violet-600">{s.assessmentScore!.toFixed(2)}%</p>
                     <span className="text-xs font-black px-1.5 py-0.5 rounded-lg text-white"
                       style={{ background: s.assessmentScore >= 90 ? "#16a34a" : s.assessmentScore >= 70 ? "#d97706" : "#dc2626" }}>
                       {s.assessmentGrade}
