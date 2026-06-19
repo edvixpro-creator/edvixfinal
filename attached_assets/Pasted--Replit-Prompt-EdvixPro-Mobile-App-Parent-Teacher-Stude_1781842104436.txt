@@ -1,0 +1,567 @@
+# Replit Prompt: EdvixPro Mobile App (Parent, Teacher & Student Portal)
+
+Build a production-ready Flutter mobile application for **EdvixPro School ERP**, a multi-tenant SaaS school management system. The app must support multiple schools, role-based access, push notifications, and modern UI/UX.
+
+---
+
+# Project Overview
+
+Create a single Flutter application named **EdvixPro Mobile**.
+
+The application must support:
+
+* Parent Portal
+* Teacher Portal
+* Student Portal
+* School Admin Portal (Optional)
+* Multi-School Architecture
+* Role-Based Authentication
+
+Users are created and managed from the EdvixPro ERP system. No public registration is allowed.
+
+---
+
+# Multi-Tenant Architecture
+
+Each school has completely isolated data.
+
+### School Identification Methods
+
+Support:
+
+* School Code (PSS001)
+* School Domain
+* School Subdomain
+
+Examples:
+
+```text
+PSS001
+app.premierschool.edu.pk
+premierschool.edvixpro.com
+```
+
+Before login, users must select or enter their school code.
+
+---
+
+# Authentication System
+
+### Login Screen
+
+Fields:
+
+* School Code
+* Username
+* Password
+
+Options:
+
+* Remember Me
+* Forgot Password
+
+### Authentication Flow
+
+1. User enters School Code.
+2. System verifies school.
+3. User enters credentials.
+4. API authenticates user.
+5. JWT Token generated.
+6. User role identified.
+7. Corresponding dashboard opens automatically.
+
+Supported Roles:
+
+```text
+Parent
+Teacher
+Student
+Admin
+```
+
+Store session securely.
+
+Auto-login on app restart.
+
+Logout from all devices option.
+
+---
+
+# Parent Portal
+
+## Parent Dashboard
+
+Show:
+
+* Student Photo
+* Student Name
+* Class
+* Section
+* Attendance Percentage
+* Fee Status
+* Latest Result
+* School Notices
+* Upcoming Events
+
+---
+
+## Parent Features
+
+### Child Management
+
+Parents may have multiple children.
+
+Provide child switcher.
+
+Example:
+
+```text
+Ali Ahmed
+Sara Ahmed
+Ayan Ahmed
+```
+
+---
+
+### Attendance
+
+Show:
+
+* Daily Attendance
+* Monthly Attendance
+* Attendance Percentage
+* Attendance Calendar
+
+---
+
+### Fee Management
+
+Show:
+
+* Current Fee
+* Paid Fee
+* Pending Fee
+* Fine Amount
+
+Features:
+
+* Download Challan
+* View Challan
+* Fee History
+* Receipt History
+
+---
+
+### Academic Progress
+
+Show:
+
+* Exam Results
+* Subject-wise Marks
+* Performance Analytics
+* Rank
+* Remarks
+
+---
+
+### Homework
+
+View:
+
+* Homework
+* Assignment Deadlines
+* Subject-wise Tasks
+
+---
+
+### Daily Diary
+
+View daily classroom activities.
+
+---
+
+### Leave Application
+
+Submit leave requests.
+
+Track approval status.
+
+---
+
+### PTM
+
+Book Parent Teacher Meetings.
+
+---
+
+### Notifications
+
+Receive:
+
+* Attendance Alerts
+* Homework Alerts
+* Fee Reminders
+* Result Notifications
+* Circulars
+
+---
+
+### Complaints & Feedback
+
+Submit complaints directly to school administration.
+
+Track complaint status.
+
+---
+
+# Teacher Portal
+
+## Teacher Dashboard
+
+Show:
+
+* Today's Classes
+* Attendance Summary
+* Pending Tasks
+* Upcoming Exams
+* Notifications
+
+---
+
+## Teacher Features
+
+### Attendance
+
+Mark attendance.
+
+Bulk attendance support.
+
+Attendance history.
+
+---
+
+### Homework Management
+
+Create homework.
+
+Edit homework.
+
+Delete homework.
+
+Attach files.
+
+---
+
+### Daily Diary
+
+Create and manage daily diary entries.
+
+---
+
+### Student Profiles
+
+View:
+
+* Student Profile
+* Attendance
+* Results
+* Performance
+
+---
+
+### Result Management
+
+Enter marks.
+
+Edit marks.
+
+Publish results.
+
+---
+
+### Performance Remarks
+
+Add remarks.
+
+Generate certificates.
+
+---
+
+### Timetable
+
+View assigned timetable.
+
+---
+
+### PTM Management
+
+Manage parent meetings.
+
+---
+
+### Leave Requests
+
+Submit leave requests.
+
+Track approvals.
+
+---
+
+### Notifications
+
+Receive school notices.
+
+---
+
+# Student Portal
+
+## Student Dashboard
+
+Show:
+
+* Attendance
+* Homework
+* Results
+* Fee Status
+* Timetable
+* Notices
+
+---
+
+## Student Features
+
+### Homework
+
+View assignments.
+
+Track deadlines.
+
+Submit assignments.
+
+---
+
+### Attendance
+
+View attendance records.
+
+---
+
+### Results
+
+View:
+
+* Exam Results
+* Subject Performance
+* Remarks
+
+---
+
+### Timetable
+
+Daily timetable.
+
+Weekly timetable.
+
+---
+
+### Daily Diary
+
+View diary entries.
+
+---
+
+### Syllabus
+
+View syllabus by subject.
+
+---
+
+### Roll Number Slip
+
+Download roll number slip.
+
+---
+
+### Certificates
+
+Download certificates.
+
+---
+
+### Academic Calendar
+
+View school calendar.
+
+---
+
+# School Admin Portal
+
+Create optional admin mobile portal.
+
+Features:
+
+* Dashboard Analytics
+* Admissions Summary
+* Attendance Analytics
+* Fee Collection Summary
+* Staff Summary
+* Student Summary
+* Notifications
+
+---
+
+# Notification System
+
+Integrate Firebase Cloud Messaging.
+
+Support:
+
+* Attendance Alerts
+* Homework Alerts
+* Fee Reminders
+* Result Notifications
+* Event Notifications
+
+Notification history required.
+
+---
+
+# Profile Management
+
+Allow users to:
+
+* Update profile photo
+* Change password
+* Update contact details
+
+---
+
+# UI/UX Requirements
+
+Design must look modern and premium.
+
+Style:
+
+* Material 3
+* Figma-quality UI
+* Smooth animations
+* Responsive layouts
+* Dark Mode
+* Light Mode
+
+Use:
+
+* Cards
+* Charts
+* Progress Indicators
+* Skeleton Loading States
+
+---
+
+# Theme Colors
+
+Primary:
+
+```text
+#2563EB
+```
+
+Secondary:
+
+```text
+#0F172A
+```
+
+Success:
+
+```text
+#10B981
+```
+
+Warning:
+
+```text
+#F59E0B
+```
+
+Danger:
+
+```text
+#EF4444
+```
+
+---
+
+# App Structure
+
+```text
+EdvixPro Mobile
+│
+├── Authentication
+│
+├── Parent Portal
+│   ├── Dashboard
+│   ├── Attendance
+│   ├── Fees
+│   ├── Results
+│   ├── Homework
+│   ├── Daily Diary
+│   ├── PTM
+│   └── Profile
+│
+├── Teacher Portal
+│   ├── Dashboard
+│   ├── Attendance
+│   ├── Homework
+│   ├── Results
+│   ├── Students
+│   ├── Timetable
+│   └── Profile
+│
+├── Student Portal
+│   ├── Dashboard
+│   ├── Homework
+│   ├── Attendance
+│   ├── Results
+│   ├── Timetable
+│   ├── Syllabus
+│   └── Profile
+│
+└── Admin Portal
+```
+
+---
+
+# Technical Requirements
+
+* Flutter Latest Stable Version
+* Riverpod State Management
+* REST API Integration
+* JWT Authentication
+* Secure Local Storage
+* Firebase Notifications
+* Role-Based Routing
+* Offline Cache Support
+* Error Handling
+* API Retry Logic
+* Clean Architecture
+* Repository Pattern
+* Production Ready Code
+
+---
+
+# Deliverables
+
+Generate:
+
+1. Complete Flutter project structure.
+2. All screens and navigation.
+3. Modern Figma-style UI.
+4. API service layer.
+5. Authentication system.
+6. Role-based routing.
+7. Firebase notification integration.
+8. Reusable widgets.
+9. Light and Dark themes.
+10. Sample API endpoints and mock data.
+11. Fully documented codebase ready to connect with the EdvixPro ERP backend.
