@@ -1,0 +1,280 @@
+Build a high-end, production-ready Flutter mobile application for a school ERP called EdvixPro. This is an Advanced Parent Portal App designed for multi-school SaaS with multiple children per parent, real-time updates, analytics, and smart automation.
+
+The app must feel like a modern fintech-level dashboard but adapted for education.
+
+Core Concept
+
+One parent account can manage multiple students (siblings) across one or more schools.
+
+Everything must be:
+
+Real-time
+Role-secured
+Multi-school compatible
+Child-specific and family-aware
+System Architecture
+Multi-School + Multi-Child Support
+
+Each parent may have:
+
+Multiple children
+Children in different classes
+Possibly different schools under same ERP
+Data Model
+Parent → Students (1 to Many)
+School → Students (1 to Many)
+Student → Attendance, Fees, Results, Homework
+Authentication System
+Login Flow
+School Code / Domain
+Username / Mobile
+Password / OTP option
+
+After login:
+
+Fetch all linked students
+Auto-select last active child
+Advanced Child Switch System
+Smart Switcher (Core Feature)
+
+Top header includes intelligent switcher:
+
+Student photo
+Name
+Class
+Attendance status indicator
+
+Switch styles:
+
+Dropdown
+Swipe cards
+Side panel
+
+Instant UI update without reload.
+
+Family Dashboard Mode (Advanced Feature)
+
+Instead of single-child view, provide:
+
+Family Overview Dashboard
+Ali Ahmed → 92% Attendance | Fee Paid | Good Performance
+Sara Ahmed → 85% Attendance | Fee Due | Needs Improvement
+Ayan Ahmed → 95% Attendance | Excellent | No Dues
+Advanced Dashboard (Parent Home)
+1. AI Smart Summary Panel
+
+Show a generated summary:
+
+Attendance trends
+Fee alerts
+Performance alerts
+Risk warnings
+
+Example:
+
+“Sara’s attendance dropped 8% this month. Fee is overdue by 10 days.”
+
+2. KPI Cards (Per Child)
+
+Each child has cards:
+
+Attendance %
+Fee Status
+Homework Pending
+Result Grade
+3. Alerts Center
+
+Priority-based alerts:
+
+🔴 Critical (Fee overdue, low attendance)
+🟡 Warning (Homework pending)
+🟢 Info (Events, notices)
+4. Smart Timeline Feed
+
+Unified activity stream:
+
+Homework assigned
+Attendance marked
+Result published
+Fee reminder sent
+PTM scheduled
+Attendance Module (Advanced)
+Features
+Daily attendance view
+Monthly heatmap calendar
+Yearly trend graph
+Analytics
+Attendance prediction (optional AI)
+Late arrival tracking
+Absence pattern detection
+Fee Management Module (Advanced)
+Smart Fee Dashboard
+
+For each child:
+
+Total fee
+Paid
+Outstanding
+Fine
+Family Financial View
+Total Due (Family): 7000 PKR
+
+Ali → 2000
+Sara → 3000
+Ayan → 2000
+Features
+Download challan PDF
+Payment history
+Digital receipts
+Auto reminders
+Fee forecast
+Academic Performance Module (Advanced)
+AI-Style Insights
+
+For each student:
+
+Subject strengths
+Weak areas
+Improvement trend
+
+Example:
+
+“Math improved by 12% this term. English needs attention.”
+
+Analytics
+Subject comparison charts
+Term-wise performance graph
+Class ranking (optional)
+Homework System (Advanced)
+Smart Homework Feed
+Filter by child
+Filter by subject
+Due date sorting
+Features
+Homework status tracker
+Submission status
+Attachment support
+Reminder alerts
+Daily Diary Module
+
+Teacher updates visible in:
+
+Timeline format
+Filter by child
+Subject-based grouping
+PTM (Parent-Teacher Meeting) Module
+Smart Scheduling
+Book PTM slots
+Teacher availability calendar
+Online/in-person mode
+PTM History
+Meeting notes
+Action points
+Teacher remarks
+Follow-up reminders
+Notification System (Advanced)
+Smart Notification Engine
+
+Priority-based system:
+
+Fee alerts (high priority)
+Attendance warnings
+Homework reminders
+Exam schedules
+Event announcements
+Notification Types
+Push notifications (Firebase)
+In-app alerts
+Email (optional)
+WhatsApp integration (optional)
+Calendar Module (Advanced)
+Unified School Calendar
+
+Includes:
+
+Exams (all children)
+PTMs
+Holidays
+Events
+Homework deadlines
+
+Color-coded per child.
+
+AI Features (Premium Layer)
+1. Performance Insights
+Auto-generated reports
+Risk detection (low attendance, poor grades)
+Progress tracking
+2. Smart Suggestions
+“Schedule PTM for Sara”
+“Ali needs homework revision”
+“Attendance improving trend detected”
+Documents Module
+
+Download:
+
+Report cards
+Certificates
+Roll number slips
+Attendance reports
+Fee receipts
+
+All in PDF format.
+
+Communication Module
+School Messaging System
+One-to-one chat (optional)
+Broadcast messages
+Teacher communication thread
+Profile Module
+Parent profile
+Emergency contact
+Update phone/email
+Change password
+UI/UX Requirements
+
+Design must be:
+
+Premium fintech-style dashboard
+Clean cards + analytics UI
+Material 3
+Smooth animations
+Dark mode + light mode
+Fast transitions
+Minimal taps for actions
+Navigation Structure
+Home
+Family View
+Academics
+Fees
+Notifications
+Profile
+Technical Requirements
+Flutter (latest stable)
+Riverpod / Bloc state management
+REST API integration
+JWT authentication
+Firebase push notifications
+Offline caching
+Secure storage
+Multi-tenant architecture
+Clean architecture (repository pattern)
+Modular folder structure
+Backend API Requirements
+Multi-school support
+Parent-student mapping
+Real-time attendance updates
+Fee ledger system
+Result publishing system
+Notification service
+Document generation API
+Final Output
+
+The system must deliver:
+
+Fully functional Flutter app
+Advanced parent dashboard
+Multi-child switching system
+Family analytics view
+Real-time school updates
+Production-ready scalable architecture
