@@ -10,13 +10,177 @@ import {
   MessageSquare, Megaphone, Users, ChevronRight, Award,
   Banknote, WalletCards, UserSearch, FileText,
   BarChart2, FlaskConical, PenLine, MapPin, GraduationCap,
+  X, Printer,
 } from "lucide-react";
 import { Link } from "wouter";
 import { useModuleVisibility } from "@/contexts/module-visibility-context";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
+
+/* ── Payslip types ─────────────────────────────────────────────────────────── */
+type PayslipRecord = {
+  id: string; month: string; basicSalary: number; allowances: number;
+  deductions: number; grossSalary: number; netSalary: number;
+  holdDeduction: number; loanDeduction: number; advanceDeduction: number;
+  presentDays: number | null; attendanceDays: number | null;
+  status: string; paidAt: string | null; notes: string | null;
+};
+type PayslipData = {
+  school: { name: string; logoUrl: string | null; address: string | null } | null;
+  staff: { firstName: string; lastName: string; jobTitle: string | null; department: string | null; employeeId: string | null } | null;
+  salaryStructure: {
+    basicSalary: number; houseRent: number; medicalAllowance: number;
+    conveyanceAllowance: number; specialAllowance: number; otherAllowance: number;
+    incomeTax: number; providentFund: number; eobiContribution: number; otherDeduction: number;
+  } | null;
+  payslips: PayslipRecord[];
+};
+
+/* ── Payslip Modal ─────────────────────────────────────────────────────────── */
+function fmt(n: number) { return n.toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function PayslipModal({ onClose }: { onClose: () => void }) {
+  const [data, setData] = useState<PayslipData | null>(null);
+  const [selected, setSelected] = useState<PayslipRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/teacher/payslips").then(r => r.json()).then((d: PayslipData) => {
+      setData(d);
+      if (d.payslips.length > 0) setSelected(d.payslips[0]);
+      setLoading(false);
+    }).catch(() => setLoading(false));
+  }, []);
+
+  const statusColor = (s: string) =>
+    s === "paid" ? "#16a34a" : s === "approved" ? "#2563eb" : s === "reviewed" ? "#d97706" : "#64748b";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col"
+        onClick={e => e.stopPropagation()}>
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+          <h2 className="font-bold text-slate-800 text-base">My Payslips</h2>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+            <X size={16} className="text-slate-500" />
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="flex-1 flex items-center justify-center text-slate-400 text-sm py-16">Loading…</div>
+        ) : !data || data.payslips.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center text-slate-400 text-sm py-16">No payslips found</div>
+        ) : (
+          <div className="flex flex-1 min-h-0">
+            {/* Left: month list */}
+            <div className="w-36 border-r border-slate-100 overflow-y-auto shrink-0">
+              {data.payslips.map(p => (
+                <button key={p.id} onClick={() => setSelected(p)}
+                  className={`w-full text-left px-3 py-3 border-b border-slate-50 transition-colors ${selected?.id === p.id ? "bg-violet-50 border-l-2 border-l-violet-500" : "hover:bg-slate-50"}`}>
+                  <p className="text-xs font-bold text-slate-700">{p.month}</p>
+                  <p className="text-[10px] font-semibold mt-0.5" style={{ color: statusColor(p.status) }}>{p.status}</p>
+                </button>
+              ))}
+            </div>
+
+            {/* Right: payslip detail */}
+            {selected && (
+              <div className="flex-1 overflow-y-auto p-5 text-sm" id="payslip-print-area">
+                {/* School header */}
+                <div className="text-center mb-4">
+                  {data.school?.logoUrl && <img src={data.school.logoUrl} className="h-10 mx-auto mb-1 object-contain" />}
+                  <p className="font-black text-slate-800 text-base">{data.school?.name ?? "School"}</p>
+                  {data.school?.address && <p className="text-[10px] text-slate-400">{data.school.address}</p>}
+                  <p className="text-xs font-bold text-violet-600 mt-1 uppercase tracking-wide">Pay Slip — {selected.month}</p>
+                </div>
+
+                {/* Employee info */}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 bg-slate-50 rounded-xl px-4 py-3 mb-4 text-xs">
+                  <span className="text-slate-400">Name</span>
+                  <span className="font-semibold text-slate-700">{data.staff?.firstName} {data.staff?.lastName}</span>
+                  {data.staff?.jobTitle && <><span className="text-slate-400">Designation</span><span className="font-semibold text-slate-700">{data.staff.jobTitle}</span></>}
+                  {data.staff?.department && <><span className="text-slate-400">Department</span><span className="font-semibold text-slate-700">{data.staff.department}</span></>}
+                  {data.staff?.employeeId && <><span className="text-slate-400">Employee ID</span><span className="font-semibold text-slate-700">{data.staff.employeeId}</span></>}
+                  {selected.presentDays != null && <><span className="text-slate-400">Days Present</span><span className="font-semibold text-slate-700">{selected.presentDays} / {selected.attendanceDays ?? "—"}</span></>}
+                  <span className="text-slate-400">Status</span>
+                  <span className="font-bold capitalize" style={{ color: statusColor(selected.status) }}>{selected.status}</span>
+                </div>
+
+                {/* Earnings / Deductions */}
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div>
+                    <p className="text-[10px] font-black text-green-700 uppercase tracking-wide mb-1.5">Earnings</p>
+                    {[
+                      ["Basic Salary", selected.basicSalary],
+                      data.salaryStructure?.houseRent ? ["House Rent", data.salaryStructure.houseRent] : null,
+                      data.salaryStructure?.medicalAllowance ? ["Medical", data.salaryStructure.medicalAllowance] : null,
+                      data.salaryStructure?.conveyanceAllowance ? ["Conveyance", data.salaryStructure.conveyanceAllowance] : null,
+                      data.salaryStructure?.specialAllowance ? ["Special Allow.", data.salaryStructure.specialAllowance] : null,
+                      data.salaryStructure?.otherAllowance ? ["Other Allow.", data.salaryStructure.otherAllowance] : null,
+                    ].filter(Boolean).map(([label, val]) => (
+                      <div key={label as string} className="flex justify-between py-1 border-b border-slate-100 text-xs">
+                        <span className="text-slate-500">{label as string}</span>
+                        <span className="font-semibold text-slate-700">{fmt(val as number)}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between pt-1.5 text-xs">
+                      <span className="font-bold text-slate-700">Gross</span>
+                      <span className="font-black text-green-700">{fmt(selected.grossSalary)}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-red-700 uppercase tracking-wide mb-1.5">Deductions</p>
+                    {[
+                      data.salaryStructure?.incomeTax ? ["Income Tax", data.salaryStructure.incomeTax] : null,
+                      data.salaryStructure?.providentFund ? ["Provident Fund", data.salaryStructure.providentFund] : null,
+                      data.salaryStructure?.eobiContribution ? ["EOBI", data.salaryStructure.eobiContribution] : null,
+                      data.salaryStructure?.otherDeduction ? ["Other Ded.", data.salaryStructure.otherDeduction] : null,
+                      selected.loanDeduction ? ["Loan", selected.loanDeduction] : null,
+                      selected.advanceDeduction ? ["Advance", selected.advanceDeduction] : null,
+                      selected.holdDeduction ? ["Security Hold", selected.holdDeduction] : null,
+                    ].filter(Boolean).map(([label, val]) => (
+                      <div key={label as string} className="flex justify-between py-1 border-b border-slate-100 text-xs">
+                        <span className="text-slate-500">{label as string}</span>
+                        <span className="font-semibold text-red-600">{fmt(val as number)}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between pt-1.5 text-xs">
+                      <span className="font-bold text-slate-700">Total Ded.</span>
+                      <span className="font-black text-red-600">{fmt(selected.deductions)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Net salary */}
+                <div className="rounded-xl px-4 py-3 flex justify-between items-center"
+                  style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}>
+                  <span className="text-white/80 text-sm font-semibold">Net Salary</span>
+                  <span className="text-white font-black text-xl">{fmt(selected.netSalary)}</span>
+                </div>
+
+                {selected.paidAt && (
+                  <p className="text-center text-[10px] text-slate-400 mt-2">
+                    Paid on {new Date(selected.paidAt).toLocaleDateString("en-PK", { day: "numeric", month: "long", year: "numeric" })}
+                  </p>
+                )}
+                {selected.notes && <p className="text-[10px] text-slate-400 mt-1 text-center italic">{selected.notes}</p>}
+
+                <button onClick={() => window.print()}
+                  className="mt-4 w-full flex items-center justify-center gap-2 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
+                  <Printer size={12} /> Print Payslip
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const WEEK_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Aug", "Sep", "Oct", "Nov", "Dec", "Jan"];
@@ -56,6 +220,7 @@ export default function TeacherDashboard() {
     { query: { queryKey: getListExamsQueryKey() } },
   );
   const [classTab, setClassTab] = useState("All");
+  const [payslipOpen, setPayslipOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -300,11 +465,10 @@ export default function TeacherDashboard() {
 
             {/* Redeem / Collect buttons */}
             <div className="flex gap-2 mt-3">
-              <Link href="/payroll">
-                <button className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
-                  Payslip
-                </button>
-              </Link>
+              <button onClick={() => setPayslipOpen(true)}
+                className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
+                Payslip
+              </button>
               <Link href="/teacher/attendance">
                 <button className="flex-1 px-4 py-2 rounded-xl text-xs font-semibold text-white transition-colors"
                   style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}>
@@ -492,6 +656,7 @@ export default function TeacherDashboard() {
           );
         })()}
       </div>
+      {payslipOpen && <PayslipModal onClose={() => setPayslipOpen(false)} />}
     </div>
   );
 }

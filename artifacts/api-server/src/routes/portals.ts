@@ -19,6 +19,9 @@ import {
   announcementReadsTable,
   notificationLogsTable,
   notificationLogReadsTable,
+  payrollRecordsTable,
+  salaryStructuresTable,
+  schoolsTable,
 } from "@workspace/db";
 import {
   GetTeacherSummaryResponse,
@@ -234,6 +237,42 @@ router.get("/teacher/summary", async (req, res): Promise<void> => {
 router.get("/teacher/classes", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   res.json(GetTeacherClassesResponse.parse(await teacherClasses(ctx)));
+});
+
+router.get("/teacher/payslips", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  if (!ctx.staffId || !ctx.schoolId) { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const [school] = await db
+    .select({ name: schoolsTable.name, logoUrl: schoolsTable.logoUrl, address: schoolsTable.address })
+    .from(schoolsTable)
+    .where(eq(schoolsTable.id, ctx.schoolId));
+
+  const [staffRow] = await db
+    .select({
+      firstName: staffTable.firstName,
+      lastName: staffTable.lastName,
+      jobTitle: staffTable.jobTitle,
+      department: staffTable.department,
+      employeeId: staffTable.employeeId,
+    })
+    .from(staffTable)
+    .where(eq(staffTable.id, ctx.staffId));
+
+  const [salaryStructure] = await db
+    .select()
+    .from(salaryStructuresTable)
+    .where(and(eq(salaryStructuresTable.staffId, ctx.staffId), eq(salaryStructuresTable.isActive, true)))
+    .orderBy(desc(salaryStructuresTable.createdAt))
+    .limit(1);
+
+  const payslips = await db
+    .select()
+    .from(payrollRecordsTable)
+    .where(and(eq(payrollRecordsTable.staffId, ctx.staffId), eq(payrollRecordsTable.schoolId, ctx.schoolId)))
+    .orderBy(desc(payrollRecordsTable.month));
+
+  res.json({ school, staff: staffRow, salaryStructure: salaryStructure ?? null, payslips });
 });
 
 async function studentMetrics(schoolId: string, studentId: string) {
