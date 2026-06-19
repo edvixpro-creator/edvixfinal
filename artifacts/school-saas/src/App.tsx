@@ -29,6 +29,7 @@ import JobPostingsPage from "@/pages/school/staff/recruitment/jobs";
 import ApplicationsPage from "@/pages/school/staff/recruitment/applications";
 import InterviewsPage from "@/pages/school/staff/recruitment/interviews";
 import HRDashboardPage from "@/pages/school/staff/hr-dashboard";
+import StaffReportsPage from "@/pages/school/staff/reports";
 import StaffAssessmentsPage from "@/pages/school/staff/assessments";
 import GuardiansPage from "@/pages/school/guardians";
 import ClassesPage from "@/pages/school/classes";
@@ -652,7 +653,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/staff/profile/:staffId" component={() => <Layout><StaffProfilePage /></Layout>} />
             <Route path="/staff/active" component={() => <Layout><ActiveStaffPage /></Layout>} />
             <Route path="/staff/old" component={() => <Layout><OldStaffPage /></Layout>} />
-            <Route path="/staff/reports" component={() => <Layout><StaffPage /></Layout>} />
+            <Route path="/staff/reports" component={() => <Layout><StaffReportsPage /></Layout>} />
             <Route path="/staff/certificates" component={() => <Layout><StaffCertificatesPage /></Layout>} />
             <Route path="/staff/cards" component={() => <Layout><StaffCardsPage /></Layout>} />
             <Route path="/staff/recruitment/jobs" component={() => <Layout><JobPostingsPage /></Layout>} />
