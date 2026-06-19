@@ -137,6 +137,7 @@ async function teacherClasses(ctx: AppCtx) {
         eq(classesTable.classTeacherId, ctx.staffId),
       ),
     );
+  const homeroomIds = new Set(homeroomClasses.map((c) => c.id));
 
   // Classes where this teacher is the incharge
   const inchargeClasses = await db
@@ -148,10 +149,11 @@ async function teacherClasses(ctx: AppCtx) {
         eq(classesTable.inchargeId, ctx.staffId),
       ),
     );
+  const inchargeIds = new Set(inchargeClasses.map((c) => c.id));
 
   // Classes assigned via timetable entries (subject teacher)
   const timetableRows = await db
-    .select({ classId: timetableTable.classId })
+    .select({ classId: timetableTable.classId, subjectId: timetableTable.subjectId })
     .from(timetableTable)
     .where(
       and(
@@ -160,6 +162,14 @@ async function teacherClasses(ctx: AppCtx) {
       ),
     );
   const timetableClassIds = [...new Set(timetableRows.map((r) => r.classId).filter(Boolean))] as string[];
+
+  // Build a map: classId -> Set of subjectIds from timetable
+  const classSubjectIds = new Map<string, Set<string>>();
+  for (const row of timetableRows) {
+    if (!row.classId) continue;
+    if (!classSubjectIds.has(row.classId)) classSubjectIds.set(row.classId, new Set());
+    if (row.subjectId) classSubjectIds.get(row.classId)!.add(row.subjectId);
+  }
 
   // Merge all sources, de-duplicate by id
   const seenIds = new Set<string>();
@@ -182,6 +192,13 @@ async function teacherClasses(ctx: AppCtx) {
         )
     : [];
 
+  // Fetch all subject names in one query
+  const allSubjectIds = [...new Set([...classSubjectIds.values()].flatMap((s) => [...s]))];
+  const subjectRows = allSubjectIds.length
+    ? await db.select({ id: subjectsTable.id, name: subjectsTable.name }).from(subjectsTable).where(inArray(subjectsTable.id, allSubjectIds))
+    : [];
+  const subjectMap = new Map(subjectRows.map((s) => [s.id, s.name]));
+
   const allClasses = [...mergedBase, ...timetableClasses];
   const teacherName = await staffFullName(ctx.staffId!);
 
@@ -198,6 +215,18 @@ async function teacherClasses(ctx: AppCtx) {
         const [inc] = await db.select().from(staffTable).where(eq(staffTable.id, c.inchargeId));
         if (inc) inchargeName = `${inc.firstName} ${inc.lastName}`;
       }
+
+      // Roles this teacher has in this class
+      const roles: string[] = [];
+      if (homeroomIds.has(c.id)) roles.push("class_teacher");
+      if (inchargeIds.has(c.id) && !roles.includes("class_teacher")) roles.push("incharge");
+      if (classSubjectIds.has(c.id)) roles.push("subject_teacher");
+      if (roles.length === 0) roles.push("subject_teacher");
+
+      // Subjects this teacher teaches in this class
+      const subjectIdSet = classSubjectIds.get(c.id) ?? new Set<string>();
+      const subjects = [...subjectIdSet].map((id) => subjectMap.get(id) ?? "").filter(Boolean);
+
       return {
         id: c.id,
         schoolId: c.schoolId,
@@ -215,6 +244,8 @@ async function teacherClasses(ctx: AppCtx) {
         totalFee: fee * studentCount,
         budget: 0,
         studentCount,
+        roles,
+        subjects,
       };
     }),
   );

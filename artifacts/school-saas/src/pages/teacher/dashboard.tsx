@@ -590,28 +590,64 @@ export default function TeacherDashboard() {
             </div>
 
             <div className="space-y-3">
-              {filteredClasses.slice(0, 4).map((c: any) => (
-                <div key={c.id}
-                  className="flex items-center gap-4 p-4 rounded-2xl bg-amber-50 border border-amber-100 hover:border-amber-200 hover:bg-amber-50/80 transition-all">
-                  {/* Icon */}
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ background: "linear-gradient(135deg, #f59e0b22, #f9731622)", border: "1px solid #f59e0b33" }}>
-                    <GraduationCap size={20} className="text-amber-600" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-sm text-slate-800 truncate">{c.name}</p>
-                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-[11px] text-slate-400">
-                      <span className="flex items-center gap-1"><BookOpen size={10} /> {c.lessonCount ?? 10} lesson</span>
-                      <span className="flex items-center gap-1"><Calendar size={10} /> 45 min</span>
-                      <span className="flex items-center gap-1"><ClipboardCheck size={10} /> 2 assignment</span>
-                      <span className="flex items-center gap-1"><Users size={10} /> {c.studentCount ?? 0} students</span>
+              {filteredClasses.slice(0, 4).map((c: any) => {
+                const isClassTeacher = (c.roles ?? []).includes("class_teacher");
+                const isIncharge = (c.roles ?? []).includes("incharge");
+                const isSubjectTeacher = (c.roles ?? []).includes("subject_teacher");
+                const subjects: string[] = c.subjects ?? [];
+                return (
+                  <div key={c.id}
+                    className={`p-4 rounded-2xl border transition-all ${isClassTeacher ? "bg-violet-50 border-violet-100 hover:border-violet-200" : "bg-amber-50 border-amber-100 hover:border-amber-200"}`}>
+                    <div className="flex items-start gap-3">
+                      {/* Icon */}
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${isClassTeacher ? "bg-violet-100" : "bg-amber-100"}`}>
+                        <GraduationCap size={18} className={isClassTeacher ? "text-violet-600" : "text-amber-600"} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        {/* Top row: name + grade badge */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-bold text-sm text-slate-800">{c.name}</p>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isClassTeacher ? "bg-violet-100 text-violet-700" : "bg-amber-100 text-amber-700"}`}>
+                            G{c.gradeLevel}
+                          </span>
+                        </div>
+                        {/* Role badges */}
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {isClassTeacher && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-600 text-white">
+                              <Users size={9} /> Class Teacher
+                            </span>
+                          )}
+                          {isIncharge && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500 text-white">
+                              <Users size={9} /> Incharge
+                            </span>
+                          )}
+                          {isSubjectTeacher && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                              <BookOpen size={9} /> Subject Teacher
+                            </span>
+                          )}
+                        </div>
+                        {/* Subjects */}
+                        {subjects.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {subjects.map((sub) => (
+                              <span key={sub} className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 font-medium">
+                                {sub}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {/* Stats row */}
+                        <div className="flex gap-3 mt-1.5 text-[11px] text-slate-400">
+                          <span className="flex items-center gap-1"><Users size={10} /> {c.studentCount ?? 0} students</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <span className="text-[11px] bg-white border border-amber-200 text-amber-700 font-bold px-2.5 py-1 rounded-full shrink-0">
-                    G{c.gradeLevel}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
