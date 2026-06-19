@@ -104,7 +104,11 @@ async function linkStudentToFamily(
     const lastName = parts.slice(1).join(" ") || "";
     const [newGuardian] = await db
       .insert(guardiansTable)
-      .values({ schoolId, firstName, lastName, phone: guardianPhone ?? null, cnic, familyNumber: nextNo })
+      .values({
+        schoolId, firstName, lastName, phone: guardianPhone ?? null, cnic, familyNumber: nextNo,
+        loginUsername: cnic.trim(),
+        loginPassword: "parent123",
+      })
       .returning({ id: guardiansTable.id });
     guardianId = newGuardian.id;
   }
@@ -1049,6 +1053,14 @@ router.patch("/guardians/:guardianId", async (req, res): Promise<void> => {
     cnic?: string | null;
     address?: string | null;
   };
+  const [before] = await db
+    .select({ loginUsername: guardiansTable.loginUsername, loginPassword: guardiansTable.loginPassword })
+    .from(guardiansTable)
+    .where(and(eq(guardiansTable.schoolId, ctx.schoolId!), eq(guardiansTable.id, guardianId)));
+  const autoCredentials =
+    b.cnic && before && !before.loginUsername
+      ? { loginUsername: b.cnic.trim(), loginPassword: "parent123" }
+      : {};
   const [updated] = await db
     .update(guardiansTable)
     .set({
@@ -1059,6 +1071,7 @@ router.patch("/guardians/:guardianId", async (req, res): Promise<void> => {
       ...(b.relation !== undefined && { relation: b.relation }),
       ...(b.cnic !== undefined && { cnic: b.cnic }),
       ...(b.address !== undefined && { address: b.address }),
+      ...autoCredentials,
     })
     .where(and(eq(guardiansTable.schoolId, ctx.schoolId!), eq(guardiansTable.id, guardianId)))
     .returning();
@@ -1082,6 +1095,8 @@ router.patch("/guardians/:guardianId", async (req, res): Promise<void> => {
       cnic: updated.cnic,
       familyNumber: updated.familyNumber,
       childrenCount: Number(count),
+      loginUsername: updated.loginUsername ?? null,
+      loginPassword: updated.loginPassword ?? null,
     }),
   );
 });
@@ -1110,6 +1125,7 @@ router.post("/guardians", async (req, res): Promise<void> => {
       relation: b.relation ?? null,
       cnic: b.cnic ?? null,
       familyNumber: nextFamilyNo,
+      ...(b.cnic ? { loginUsername: b.cnic.trim(), loginPassword: "parent123" } : {}),
     })
     .returning();
 
@@ -1154,6 +1170,25 @@ router.post("/guardians", async (req, res): Promise<void> => {
       childrenCount,
     }),
   );
+});
+
+/* Bulk: auto-set credentials for all guardians that have a CNIC but no login yet */
+router.post("/guardians/auto-set-credentials", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const rows = await db
+    .select({ id: guardiansTable.id, cnic: guardiansTable.cnic, loginUsername: guardiansTable.loginUsername })
+    .from(guardiansTable)
+    .where(eq(guardiansTable.schoolId, ctx.schoolId!));
+
+  const toUpdate = rows.filter((g) => g.cnic && !g.loginUsername);
+  await Promise.all(
+    toUpdate.map((g) =>
+      db.update(guardiansTable)
+        .set({ loginUsername: g.cnic!.trim(), loginPassword: "parent123" })
+        .where(eq(guardiansTable.id, g.id))
+    ),
+  );
+  res.json({ updated: toUpdate.length });
 });
 
 router.delete("/guardians/:guardianId", async (req, res): Promise<void> => {

@@ -64,6 +64,7 @@ import {
   Loader2,
   X,
   Trash2,
+  Wand2,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -409,6 +410,7 @@ export default function FamilyListPage() {
   const [deleting, setDeleting] = useState(false);
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [autoSetting, setAutoSetting] = useState(false);
 
   const { data: guardians, isLoading } = useListGuardians({
     query: { queryKey: getListGuardiansQueryKey() },
@@ -486,6 +488,25 @@ export default function FamilyListPage() {
       toast({ title: "Could not remove guardian", variant: "destructive" });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleAutoSetCredentials = async () => {
+    setAutoSetting(true);
+    try {
+      const res = await fetch("/api/guardians/auto-set-credentials", { method: "POST" });
+      if (!res.ok) throw new Error();
+      const { updated } = await res.json();
+      await queryClient.invalidateQueries({ queryKey: getListGuardiansQueryKey() });
+      toast({
+        title: updated > 0
+          ? `Login set for ${updated} guardian${updated !== 1 ? "s" : ""}.`
+          : "All guardians with CNIC already have login credentials.",
+      });
+    } catch {
+      toast({ title: "Failed to auto-set credentials.", variant: "destructive" });
+    } finally {
+      setAutoSetting(false);
     }
   };
 
@@ -573,6 +594,14 @@ export default function FamilyListPage() {
           </button>
           <button className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-sm transition-all">
             <MessageSquare size={14} /> Send SMS
+          </button>
+          <button
+            onClick={handleAutoSetCredentials}
+            disabled={autoSetting}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 disabled:opacity-60 shadow-sm transition-all"
+          >
+            {autoSetting ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}
+            Auto Set Login
           </button>
         </div>
         <DropdownMenu>
