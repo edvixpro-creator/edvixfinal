@@ -705,7 +705,6 @@ export default function FamilyListPage() {
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">WhatsApp</TableHead>
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">Students</TableHead>
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">T.Fee</TableHead>
-                <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">Login Details</TableHead>
                 <TableHead className="text-slate-300 font-semibold text-xs uppercase tracking-wider">Options</TableHead>
               </TableRow>
             </TableHeader>
@@ -740,22 +739,6 @@ export default function FamilyListPage() {
                       {fee != null
                         ? `Rs. ${Math.round(fee).toLocaleString("en-PK")}`
                         : <span className="text-slate-300">—</span>}
-                    </TableCell>
-                    <TableCell>
-                      {guardian.loginUsername && guardian.loginPassword ? (
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] text-slate-400 w-16 shrink-0">User:</span>
-                            <span className="text-xs font-mono font-semibold text-slate-700 truncate max-w-[100px]">{guardian.loginUsername}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] text-slate-400 w-16 shrink-0">Pass:</span>
-                            <span className="text-xs font-mono font-semibold text-indigo-600 truncate max-w-[100px]">{guardian.loginPassword}</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-amber-500 bg-amber-50 px-2 py-0.5 rounded-lg">Not set</span>
-                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
