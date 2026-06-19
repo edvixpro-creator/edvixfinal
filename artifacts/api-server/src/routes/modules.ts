@@ -966,7 +966,8 @@ router.get("/hr/leave-requests", requireRole("school_admin"), async (req, res): 
     WHERE la.school_id = ${ctx.schoolId}
     ORDER BY la.created_at DESC
   `);
-  res.json((rows as any[]).map((r: any) => ({
+  const list: any[] = (rows as any).rows ?? (rows as any);
+  res.json(list.map((r: any) => ({
     id: r.id,
     staffId: r.staff_id,
     staffName: `${r.first_name} ${r.last_name}`,
