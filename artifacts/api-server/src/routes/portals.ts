@@ -4,6 +4,7 @@ import {
   db,
   staffTable,
   staffAttendanceTable,
+  staffAssessmentsTable,
   studentsTable,
   classesTable,
   subjectsTable,
@@ -66,20 +67,20 @@ async function staffPhotoUrl(staffId: string): Promise<string | null> {
 }
 
 async function staffAssessmentScore(staffId: string): Promise<{ score: number | null; grade: string | null }> {
-  const records = await db
-    .select({ status: staffAttendanceTable.status })
-    .from(staffAttendanceTable)
-    .where(eq(staffAttendanceTable.staffId, staffId));
-  const considered = records.filter(r => !["holiday"].includes(r.status));
-  if (considered.length === 0) return { score: null, grade: null };
-  const points = considered.reduce((sum, r) => {
-    if (r.status === "present") return sum + 1;
-    if (r.status === "late" || r.status === "halfday") return sum + 0.7;
-    return sum; // absent, leave = 0
-  }, 0);
-  const score = Math.round((points / considered.length) * 100);
-  const grade = score >= 90 ? "A+" : score >= 80 ? "A" : score >= 70 ? "B+" : score >= 60 ? "B" : "C";
-  return { score, grade };
+  const [latest] = await db
+    .select({
+      overallPercent: staffAssessmentsTable.overallPercent,
+      overallGrade: staffAssessmentsTable.overallGrade,
+    })
+    .from(staffAssessmentsTable)
+    .where(and(eq(staffAssessmentsTable.staffId, staffId), eq(staffAssessmentsTable.status, "completed")))
+    .orderBy(desc(staffAssessmentsTable.updatedAt))
+    .limit(1);
+  if (!latest || latest.overallPercent == null) return { score: null, grade: null };
+  return {
+    score: Math.round(latest.overallPercent),
+    grade: latest.overallGrade ?? null,
+  };
 }
 
 async function serializeTimetableRows(
