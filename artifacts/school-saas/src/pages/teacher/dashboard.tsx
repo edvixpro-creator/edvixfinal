@@ -223,6 +223,23 @@ export default function TeacherDashboard() {
   );
   const [classTab, setClassTab] = useState("All");
   const [payslipOpen, setPayslipOpen] = useState(false);
+  const [ptmCount, setPtmCount] = useState(0);
+  const [leaveQuota, setLeaveQuota] = useState(15);
+
+  useEffect(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    fetch("/api/ptm/sessions")
+      .then(r => r.ok ? r.json() : {})
+      .then((data: any) => {
+        const sessions: any[] = Array.isArray(data) ? data : (data?.sessions ?? []);
+        setPtmCount(sessions.filter(p => p.date && p.date >= todayStr && p.status !== "cancelled").length);
+      })
+      .catch(() => {});
+    fetch("/api/hr-settings/leave")
+      .then(r => r.ok ? r.json() : {})
+      .then((data: any) => { if (data?.annualLeave) setLeaveQuota(Number(data.annualLeave)); })
+      .catch(() => {});
+  }, []);
 
   if (isLoading) {
     return (
@@ -480,25 +497,26 @@ export default function TeacherDashboard() {
             </div>
 
             {/* Stats row */}
-            <div className="flex items-center mt-4 pt-4 border-t border-slate-100 gap-6">
-              <div>
-                <p className="text-xl font-black text-slate-800">{s.classCount}</p>
-                <p className="text-[11px] text-slate-400 font-medium">Course</p>
+            <div className="flex items-center mt-4 pt-4 border-t border-slate-100 gap-4 flex-wrap">
+              <div className="text-center">
+                <p className="text-lg font-black text-slate-800">{s.classCount}</p>
+                <p className="text-[10px] text-slate-400 font-medium">Class</p>
               </div>
-              <div className="w-px h-8 bg-slate-100" />
-              <div>
-                <p className="text-xl font-black text-slate-800">{s.studentCount}</p>
-                <p className="text-[11px] text-slate-400 font-medium">Students</p>
+              <div className="w-px h-7 bg-slate-100 shrink-0" />
+              <div className="text-center">
+                <p className="text-lg font-black text-slate-800">{s.studentCount}</p>
+                <p className="text-[10px] text-slate-400 font-medium">Students</p>
               </div>
-              {upcomingExams.length > 0 && (
-                <>
-                  <div className="w-px h-8 bg-slate-100" />
-                  <div>
-                    <p className="text-xl font-black text-slate-800">{upcomingExams.length}</p>
-                    <p className="text-[11px] text-slate-400 font-medium">Upcoming</p>
-                  </div>
-                </>
-              )}
+              <div className="w-px h-7 bg-slate-100 shrink-0" />
+              <div className="text-center">
+                <p className="text-lg font-black text-slate-800">{ptmCount}</p>
+                <p className="text-[10px] text-slate-400 font-medium whitespace-nowrap">Upcoming PTMs</p>
+              </div>
+              <div className="w-px h-7 bg-slate-100 shrink-0" />
+              <div className="text-center">
+                <p className="text-lg font-black text-slate-800">{leaveQuota}<span className="text-xs font-bold text-slate-500">d</span></p>
+                <p className="text-[10px] text-slate-400 font-medium">Leave Quota</p>
+              </div>
             </div>
           </div>
         </div>
