@@ -228,7 +228,7 @@ export default function TeacherDashboard() {
   const [ptmCount, setPtmCount] = useState(0);
   type LeaveTypeInfo = { key: string; label: string; quota: number; used: number; remaining: number };
   type MyLeave = { id: string; leaveType: string; fromDate: string; toDate: string; reason: string; status: string; adminNote: string; appliedAt: string };
-  const [leaveQuota, setLeaveQuota] = useState(15);
+  const [leaveQuota, setLeaveQuota] = useState<number | null>(null);
   const [leaveRemaining, setLeaveRemaining] = useState<number | null>(null);
   const [leaveTypes, setLeaveTypes] = useState<LeaveTypeInfo[]>([]);
   const [leaveApplyOpen, setLeaveApplyOpen] = useState(false);
@@ -580,7 +580,9 @@ export default function TeacherDashboard() {
               <div className="w-px h-7 bg-slate-100 shrink-0" />
               <div className="text-center">
                 <p className="text-lg font-black text-slate-800">
-                  {leaveRemaining ?? leaveQuota}<span className="text-xs font-bold text-slate-500">d</span>
+                  {leaveRemaining !== null
+                    ? <>{leaveRemaining}<span className="text-xs font-bold text-slate-500">d</span></>
+                    : <span className="text-slate-400">--</span>}
                 </p>
                 <p className="text-[10px] text-slate-400 font-medium">Leave Left</p>
               </div>
