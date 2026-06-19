@@ -264,7 +264,7 @@ router.get("/teacher/payslips", async (req, res): Promise<void> => {
     .select({
       firstName: staffTable.firstName,
       lastName: staffTable.lastName,
-      jobTitle: staffTable.jobTitle,
+      jobTitle: staffTable.designation,
       department: staffTable.department,
       employeeId: staffTable.employeeId,
     })
