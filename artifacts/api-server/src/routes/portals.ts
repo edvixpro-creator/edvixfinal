@@ -282,7 +282,7 @@ router.get("/teacher/leave-quota", async (req, res): Promise<void> => {
 
   // Count approved days used this calendar year per type for this staff member
   const usedRows = ctx.staffId ? (await db.execute(
-    sql`SELECT leave_type, SUM(EXTRACT(DAY FROM (to_date - from_date)) + 1)::int AS used_days
+    sql`SELECT leave_type, SUM(to_date - from_date + 1)::int AS used_days
         FROM staff_leave_applications
         WHERE staff_id = ${ctx.staffId}
           AND school_id = ${ctx.schoolId}
