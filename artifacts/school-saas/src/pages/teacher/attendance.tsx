@@ -71,6 +71,7 @@ export default function TeacherAttendancePage() {
   );
 
   const saveAttendance = useSaveAttendance();
+  const attendanceChannel = useMemo(() => new BroadcastChannel("attendance_updates"), []);
 
   const localStatuses = useMemo(() => {
     if (!roster) return statuses;
@@ -106,6 +107,7 @@ export default function TeacherAttendancePage() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetAttendanceRosterQueryKey({ classId, date }) });
+          attendanceChannel.postMessage({ type: "attendance_saved", classId, date });
           toast({ title: "Attendance saved." });
           setSaved(true);
         },

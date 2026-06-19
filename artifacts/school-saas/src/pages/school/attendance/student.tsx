@@ -112,6 +112,17 @@ export default function StudentAttendancePage() {
 
   const { data: classes } = useListClasses({ query: { queryKey: getListClassesQueryKey() } });
 
+  /* ── Listen for attendance saved by teacher portal ── */
+  useEffect(() => {
+    const ch = new BroadcastChannel("attendance_updates");
+    ch.onmessage = (e) => {
+      if (e.data?.type !== "attendance_saved") return;
+      const { classId: savedClassId, date: savedDate } = e.data;
+      qc.invalidateQueries({ queryKey: getGetAttendanceRosterQueryKey({ classId: savedClassId, date: savedDate }) });
+    };
+    return () => ch.close();
+  }, [qc]);
+
   const isAll = classId === ALL_CLASSES;
 
   /* ── Single-class mode ── */
