@@ -1713,7 +1713,7 @@ function ResultsTab() {
                 return `<td>${cr.marks ?? "—"}</td>`;
               }).join("");
               const pctStr = s.overallPercent != null ? s.overallPercent + "%" : "—";
-              return `<tr><td>${s.rollNo ?? (i+1)}</td><td>${s.studentName}</td><td>${s.sectionName ?? "—"}</td><td>${s.fatherName ?? "—"}</td>${cells}<td><b>${s.totalMarks ?? "—"}</b></td><td>${pctStr}</td><td>${s.overallGrade ?? "—"}</td><td>${s.rank ?? "—"}</td></tr>`;
+              return `<tr><td>${s.rollNo ?? (i+1)}</td><td>${s.studentName}${s.sectionName ? ` <span style="color:#888;font-size:9px">· ${s.sectionName}</span>` : ""}</td><td>${s.fatherName ?? "—"}</td>${cells}<td><b>${s.totalMarks ?? "—"}</b></td><td>${pctStr}</td><td>${s.overallGrade ?? "—"}</td><td>${s.rank ?? "—"}</td></tr>`;
             }).join("");
             const w = window.open("", "_blank");
             if (!w) return;
@@ -1736,11 +1736,11 @@ function ResultsTab() {
               <p style="color:#555;font-size:9px;margin:2px 0">${co.students.length} students · Total Marks: ${totalMaxMarks}</p>
               <table>
                 <thead>
-                  <tr><th>Roll</th><th>Student Name</th><th>Section</th><th>Father Name</th>${colHeaders}<th>Total<br/><small>${totalMaxMarks}</small></th><th>%age</th><th>Grade</th><th>Position</th></tr>
+                  <tr><th>Roll</th><th>Student Name</th><th>Father Name</th>${colHeaders}<th>Total<br/><small>${totalMaxMarks}</small></th><th>%age</th><th>Grade</th><th>Position</th></tr>
                 </thead>
                 <tbody>
                   ${rows}
-                  <tr class="perf"><td colspan="4">Teachers Performance (Grand Total)</td>${perfCells}<td>—</td><td>${co.students.length > 0 && co.students.some(s => s.overallPercent != null) ? Math.round(co.students.filter(s => s.overallPercent != null).reduce((a, s) => a + (s.overallPercent ?? 0), 0) / co.students.filter(s => s.overallPercent != null).length * 10) / 10 + "%" : "—"}</td><td>—</td><td>—</td></tr>
+                  <tr class="perf"><td colspan="3">Teachers Performance (Grand Total)</td>${perfCells}<td>—</td><td>${co.students.length > 0 && co.students.some(s => s.overallPercent != null) ? Math.round(co.students.filter(s => s.overallPercent != null).reduce((a, s) => a + (s.overallPercent ?? 0), 0) / co.students.filter(s => s.overallPercent != null).length * 10) / 10 + "%" : "—"}</td><td>—</td><td>—</td></tr>
                 </tbody>
               </table>
             </body></html>`);
@@ -1806,7 +1806,6 @@ function ResultsTab() {
                     <TableRow>
                       <TableHead className="w-10 text-center">Roll</TableHead>
                       <TableHead className="min-w-40">Student</TableHead>
-                      <TableHead className="w-20">Section</TableHead>
                       {(classOverview.columns ?? []).map(col => (
                         <TableHead key={col.key} className="text-center min-w-20">
                           <div className="text-xs font-semibold leading-tight">{col.subjectName ?? col.examName}</div>
@@ -1824,8 +1823,10 @@ function ResultsTab() {
                     {(classOverview.students ?? []).map((s, idx) => (
                       <TableRow key={s.studentId}>
                         <TableCell className="text-center text-muted-foreground text-sm">{s.rollNo ?? (idx + 1)}</TableCell>
-                        <TableCell className="font-medium text-sm">{s.studentName}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{s.sectionName ?? "—"}</TableCell>
+                        <TableCell className="font-medium text-sm">
+                          {s.studentName}
+                          {s.sectionName && <span className="ml-1.5 text-xs text-muted-foreground font-normal">· {s.sectionName}</span>}
+                        </TableCell>
                         {(classOverview.columns ?? []).map(col => {
                           const cr = s.columns?.[col.key];
                           if (!cr || !cr.hasEntry) return <TableCell key={col.key} className="text-center text-muted-foreground text-xs">—</TableCell>;
@@ -1849,7 +1850,7 @@ function ResultsTab() {
                     ))}
                     {/* Teacher Performance row */}
                     <TableRow className="bg-muted/40 font-semibold">
-                      <TableCell className="text-xs text-muted-foreground" colSpan={3}>Teachers Performance (Avg %)</TableCell>
+                      <TableCell className="text-xs text-muted-foreground" colSpan={2}>Teachers Performance (Avg %)</TableCell>
                       {(classOverview.columns ?? []).map(col => {
                         const tp = classOverview.teacherPerf?.[col.key];
                         return (

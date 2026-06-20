@@ -123,6 +123,7 @@ export default function TeacherGradesPage() {
   }, [matchedExams.map((e) => e.id).join(",")]);
 
   const resolvedExam = matchedExams.find((e) => e.id === examId) ?? null;
+  const resolvedExamSubjectId = (resolvedExam as any)?.subjectId ?? null;
 
   // Seed totalMarksInput + passingMarksInput once per exam selection
   const totalMarksSeeded = useRef(false);
@@ -189,6 +190,7 @@ export default function TeacherGradesPage() {
       const body: Record<string, unknown> = {
         examId,
         classId: classId || undefined,
+        ...(resolvedExamSubjectId ? { subjectId: resolvedExamSubjectId } : {}),
         entries: [{ studentId, marks }],
       };
       const res = await fetch("/api/grades", {
@@ -218,7 +220,7 @@ export default function TeacherGradesPage() {
     } finally {
       setSaving((prev) => { const n = new Set(prev); n.delete(studentId); return n; });
     }
-  }, [examId, classId, maxMarks, queryClient, toast]);
+  }, [examId, classId, resolvedExamSubjectId, maxMarks, queryClient, toast]);
 
   const handleMarkChange = useCallback((studentId: string, value: string) => {
     setLocalMarks((prev) => ({ ...prev, [studentId]: value }));
