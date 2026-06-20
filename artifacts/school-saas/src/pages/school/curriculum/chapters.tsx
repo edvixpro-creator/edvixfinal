@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,8 @@ const STATUS_COLOR: Record<string, string> = {
 
 export default function ChaptersPage({ map, onBack }: { map: CurriculumMap; onBack: () => void }) {
   const { toast } = useToast();
+  const { data: me } = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const isTeacher = me?.activeRole === "teacher";
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [topics, setTopics] = useState<Record<string, Topic[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -208,9 +211,11 @@ export default function ChaptersPage({ map, onBack }: { map: CurriculumMap; onBa
                 <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEditChapter(ch)}>
                   <Pencil size={11} className="text-gray-400" />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => deleteChapter(ch)}>
-                  <Trash2 size={11} className="text-red-400" />
-                </Button>
+                {!isTeacher && (
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => deleteChapter(ch)}>
+                    <Trash2 size={11} className="text-red-400" />
+                  </Button>
+                )}
                 {expanded.has(ch.id) ? <ChevronDown size={14} className="text-gray-400" /> : <ChevronRight size={14} className="text-gray-400" />}
               </div>
             </div>
@@ -259,9 +264,11 @@ export default function ChaptersPage({ map, onBack }: { map: CurriculumMap; onBa
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEditTopic(t, ch.id)}>
                           <Pencil size={11} className="text-gray-400" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => deleteTopic(t, ch.id)}>
-                          <Trash2 size={11} className="text-red-400" />
-                        </Button>
+                        {!isTeacher && (
+                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => deleteTopic(t, ch.id)}>
+                            <Trash2 size={11} className="text-red-400" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))}

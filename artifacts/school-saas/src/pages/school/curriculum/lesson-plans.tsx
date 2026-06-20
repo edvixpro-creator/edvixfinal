@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useListClasses, useListSubjects } from "@workspace/api-client-react";
+import { useListClasses, useListSubjects, useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -365,6 +365,8 @@ const EMPTY_FORM = {
 
 export default function LessonPlansPage() {
   const { toast } = useToast();
+  const { data: me } = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const isTeacher = me?.activeRole === "teacher";
   const { data: classes = [] } = useListClasses();
   const { data: subjects = [] } = useListSubjects();
 
@@ -595,7 +597,7 @@ export default function LessonPlansPage() {
                           </Button>
                         </>
                       )}
-                      {p.status === "submitted" && (
+                      {p.status === "submitted" && !isTeacher && (
                         <>
                           <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:bg-green-50"
                             onClick={() => handleApprove(p)}>
@@ -607,7 +609,7 @@ export default function LessonPlansPage() {
                           </Button>
                         </>
                       )}
-                      {(p.status === "draft" || p.status === "rejected") && (
+                      {(p.status === "draft" || p.status === "rejected") && !isTeacher && (
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeleteTarget(p)}>
                           <Trash2 size={13} className="text-red-400" />
                         </Button>

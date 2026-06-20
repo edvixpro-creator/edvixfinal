@@ -20,7 +20,9 @@ import SubjectsPage        from "./curriculum/subjects";
 
 interface CurriculumMap { id: string; title: string; subjectName?: string; className?: string; totalPeriods: number; completedPeriods: number; status: string; }
 
-const NAV = [
+const TEACHER_HIDDEN_SECTIONS = new Set(["session-terms", "subjects", "maps"]);
+
+const NAV_ALL = [
   {
     group: "OVERVIEW",
     items: [{ id: "overview", label: "Dashboard", Icon: LayoutDashboard }],
@@ -63,6 +65,11 @@ export default function CurriculumPage() {
 
   const check = CURRICULUM_ROLE_MAP[me?.activeRole ?? ""];
   if (check && !isEnabled(check[0], check[1])) return <ModuleDisabledPage />;
+
+  const isTeacher = me?.activeRole === "teacher";
+  const NAV = isTeacher
+    ? NAV_ALL.map(g => ({ ...g, items: g.items.filter(i => !TEACHER_HIDDEN_SECTIONS.has(i.id)) })).filter(g => g.items.length > 0)
+    : NAV_ALL;
 
   const navigate = (s: string) => {
     if (s !== "chapters") setDrillMap(null);
