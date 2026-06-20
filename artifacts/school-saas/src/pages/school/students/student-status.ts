@@ -7,6 +7,7 @@ export function toStudentInput(student: Student, status: string): StudentInput {
     email: student.email ?? null,
     admissionNo: student.admissionNo ?? null,
     classId: student.classId ?? null,
+    sectionId: (student as any).sectionId ?? null,
     gender: student.gender ?? null,
     dateOfBirth: student.dateOfBirth ?? null,
     guardianName: student.guardianName ?? null,

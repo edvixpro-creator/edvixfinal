@@ -696,6 +696,7 @@ export const UpdateStudentBody = zod.object({
   "admissionNo": zod.string().nullish(),
   "classRollNo": zod.string().nullish(),
   "classId": zod.string().nullish(),
+  "sectionId": zod.string().nullish(),
   "gender": zod.string().nullish(),
   "dateOfBirth": zod.coerce.date().nullish(),
   "guardianName": zod.string().nullish(),
