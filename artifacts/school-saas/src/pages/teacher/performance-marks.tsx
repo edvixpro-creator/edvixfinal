@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Plus, Pencil, Trash2, Save, ChevronDown, Filter, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,10 @@ function TestForm({ initial, onSave, onCancel, classes, subjects }: {
   const [subjectId, setSubjectId] = useState(initial?.subjectId ?? "");
   const [maxMarks, setMaxMarks] = useState(String(initial?.maxMarks ?? 100));
 
+  const visibleSubjects = useMemo(() =>
+    classId ? subjects.filter((s: any) => s.classId === classId) : subjects,
+    [subjects, classId]);
+
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
       <div className="grid grid-cols-2 gap-3">
@@ -52,7 +56,7 @@ function TestForm({ initial, onSave, onCancel, classes, subjects }: {
         </div>
         <div>
           <Label className="text-xs">Class</Label>
-          <Select value={classId || "_all"} onValueChange={v => { setClassId(v === "_all" ? "" : v); setSubjectId(""); }}>
+          <Select value={classId || "_all"} onValueChange={v => { const c = v === "_all" ? "" : v; setClassId(c); setSubjectId(""); }}>
             <SelectTrigger className="h-8 text-xs mt-1"><SelectValue placeholder="All classes" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="_all" className="text-xs">All classes</SelectItem>
@@ -66,7 +70,7 @@ function TestForm({ initial, onSave, onCancel, classes, subjects }: {
             <SelectTrigger className="h-8 text-xs mt-1"><SelectValue placeholder="Any subject" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="_none" className="text-xs">Any subject</SelectItem>
-              {subjects.map((s: any) => <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>)}
+              {visibleSubjects.map((s: any) => <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
