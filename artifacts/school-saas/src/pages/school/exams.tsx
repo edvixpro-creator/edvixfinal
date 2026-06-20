@@ -1541,6 +1541,8 @@ function ResultsTab() {
     new Set(["no", "admission", "rank", "marks", "pct", "grade", "result", "remarks"])
   );
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [printFilterSection, setPrintFilterSection] = useState("_all_");
+  const [printFilterResult, setPrintFilterResult] = useState("all"); // all | pass | fail | absent
 
   const togglePrintCol = (key: PrintColKey) =>
     setPrintCols(prev => { const s = new Set(prev); s.has(key) ? s.delete(key) : s.add(key); return s; });
@@ -1548,6 +1550,14 @@ function ResultsTab() {
   const doPrint = () => {
     if (!results) return;
     const has = (k: PrintColKey) => printCols.has(k);
+    // Apply student filters
+    const filteredEntries = (results.entries as any[]).filter((e: any) => {
+      if (printFilterSection !== "_all_" && (e.sectionName ?? "") !== printFilterSection) return false;
+      if (printFilterResult === "pass" && (e.isAbsent || !e.isPass)) return false;
+      if (printFilterResult === "fail" && (e.isAbsent || e.isPass)) return false;
+      if (printFilterResult === "absent" && !e.isAbsent) return false;
+      return true;
+    });
     // Column order: # | Adm# | Student | Rank | Marks | % | Grade | Result | Remarks
     const headerCells = [
       has("no")        ? "<th>#</th>" : "",
@@ -1560,7 +1570,7 @@ function ResultsTab() {
       has("result")    ? "<th>Result</th>" : "",
       has("remarks")   ? "<th>Remarks</th>" : "",
     ].join("");
-    const rows = (results.entries as any[]).map((e: any, i: number) => {
+    const rows = filteredEntries.map((e: any, i: number) => {
       const cells = [
         has("no")        ? `<td>${i + 1}</td>` : "",
         has("admission") ? `<td>${e.rollNumber ?? "—"}</td>` : "",
@@ -1992,18 +2002,61 @@ function ResultsTab() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Printer className="h-4 w-4" />Print Options</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <p className="text-sm text-muted-foreground">Choose which columns to include in the printed report:</p>
-            <div className="grid grid-cols-2 gap-2">
-              {PRINT_COLS.map(col => (
-                <label key={col.key} className="flex items-center gap-2 cursor-pointer text-sm select-none">
-                  <Checkbox
-                    checked={printCols.has(col.key)}
-                    onCheckedChange={() => togglePrintCol(col.key)}
-                  />
-                  {col.label}
-                </label>
-              ))}
+          <div className="space-y-4 py-2">
+            {/* ── Student Filters ── */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Filter Students</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-xs text-muted-foreground">Section</label>
+                  <Select value={printFilterSection} onValueChange={setPrintFilterSection}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="_all_">All sections</SelectItem>
+                      {rtSections.map((s: any) => (
+                        <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-muted-foreground">Result</label>
+                  <Select value={printFilterResult} onValueChange={setPrintFilterResult}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All students</SelectItem>
+                      <SelectItem value="pass">Pass only</SelectItem>
+                      <SelectItem value="fail">Fail only</SelectItem>
+                      <SelectItem value="absent">Absent only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              {results && (() => {
+                const count = (results.entries as any[]).filter((e: any) => {
+                  if (printFilterSection !== "_all_" && (e.sectionName ?? "") !== printFilterSection) return false;
+                  if (printFilterResult === "pass" && (e.isAbsent || !e.isPass)) return false;
+                  if (printFilterResult === "fail" && (e.isAbsent || e.isPass)) return false;
+                  if (printFilterResult === "absent" && !e.isAbsent) return false;
+                  return true;
+                }).length;
+                return <p className="text-xs text-muted-foreground">{count} student{count !== 1 ? "s" : ""} will be printed</p>;
+              })()}
+            </div>
+            {/* ── Column Visibility ── */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Columns to Include</p>
+              <div className="grid grid-cols-2 gap-2">
+                {PRINT_COLS.map(col => (
+                  <label key={col.key} className="flex items-center gap-2 cursor-pointer text-sm select-none">
+                    <Checkbox
+                      checked={printCols.has(col.key)}
+                      onCheckedChange={() => togglePrintCol(col.key)}
+                    />
+                    {col.label}
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
           <DialogFooter>
