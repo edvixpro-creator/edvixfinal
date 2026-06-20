@@ -20,7 +20,7 @@ import SubjectsPage        from "./curriculum/subjects";
 
 interface CurriculumMap { id: string; title: string; subjectName?: string; className?: string; totalPeriods: number; completedPeriods: number; status: string; }
 
-const TEACHER_HIDDEN_SECTIONS = new Set(["session-terms", "subjects", "maps"]);
+const TEACHER_HIDDEN_SECTIONS = new Set(["session-terms", "subjects"]);
 
 const NAV_ALL = [
   {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useListClasses, useListSubjects, useListTerms } from "@workspace/api-client-react";
+import { useListClasses, useListSubjects, useListTerms, useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +40,8 @@ const EMPTY: Partial<CurriculumMap> = {
 
 export default function CurriculumMapsPage({ onDrill }: { onDrill: (map: CurriculumMap) => void }) {
   const { toast } = useToast();
+  const { data: me } = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const isTeacher = me?.activeRole === "teacher";
   const [maps, setMaps] = useState<CurriculumMap[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -114,9 +116,11 @@ export default function CurriculumMapsPage({ onDrill }: { onDrill: (map: Curricu
           <h2 className="text-xl font-bold text-gray-900">Curriculum Maps</h2>
           <p className="text-sm text-gray-500">Subject-wise curriculum plans per class &amp; term</p>
         </div>
-        <Button onClick={openCreate} className="gap-2 bg-indigo-600 hover:bg-indigo-700">
-          <Plus size={16} /> New Curriculum
-        </Button>
+        {!isTeacher && (
+          <Button onClick={openCreate} className="gap-2 bg-indigo-600 hover:bg-indigo-700">
+            <Plus size={16} /> New Curriculum
+          </Button>
+        )}
       </div>
 
       {/* Filters */}
@@ -190,7 +194,7 @@ export default function CurriculumMapsPage({ onDrill }: { onDrill: (map: Curricu
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  {m.status === "draft" && (
+                  {m.status === "draft" && !isTeacher && (
                     <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700 hover:bg-green-50"
                       onClick={() => handleApprove(m)}>
                       <CheckCircle size={13} className="mr-1" /> Approve
@@ -199,12 +203,16 @@ export default function CurriculumMapsPage({ onDrill }: { onDrill: (map: Curricu
                   <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onDrill(m)}>
                     <ChevronRight size={14} className="text-gray-400" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(m)}>
-                    <Pencil size={13} className="text-gray-400" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeleteTarget(m)}>
-                    <Trash2 size={13} className="text-red-400" />
-                  </Button>
+                  {!isTeacher && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(m)}>
+                      <Pencil size={13} className="text-gray-400" />
+                    </Button>
+                  )}
+                  {!isTeacher && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeleteTarget(m)}>
+                      <Trash2 size={13} className="text-red-400" />
+                    </Button>
+                  )}
                 </div>
               </div>
             </CardContent>
