@@ -161,6 +161,10 @@ export default function TeacherPerformanceMarksPage() {
     filterClassId === "_all" ? sections : sections.filter(s => s.classId === filterClassId),
     [sections, filterClassId]);
 
+  const visibleSubjects = useMemo(() =>
+    filterClassId === "_all" ? (subjects as any[]) : (subjects as any[]).filter((s: any) => s.classId === filterClassId),
+    [subjects, filterClassId]);
+
   const activeFilterCount = [filterClassId !== "_all", filterSectionId !== "_all", filterSubjectId !== "_all", !!filterFromDate, !!filterToDate].filter(Boolean).length;
 
   function clearFilters() { setFilterClassId("_all"); setFilterSectionId("_all"); setFilterSubjectId("_all"); setFilterFromDate(""); setFilterToDate(""); setSelectedTestId(null); }
@@ -265,7 +269,7 @@ export default function TeacherPerformanceMarksPage() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <p className="text-[10px] font-semibold text-gray-500 uppercase mb-1">Class</p>
-                  <Select value={filterClassId} onValueChange={v => { setFilterClassId(v); setFilterSectionId("_all"); setSelectedTestId(null); }}>
+                  <Select value={filterClassId} onValueChange={v => { setFilterClassId(v); setFilterSectionId("_all"); setFilterSubjectId("_all"); setSelectedTestId(null); }}>
                     <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="_all" className="text-xs">All classes</SelectItem>
@@ -290,7 +294,7 @@ export default function TeacherPerformanceMarksPage() {
                   <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="_all" className="text-xs">All subjects</SelectItem>
-                    {(subjects as any[]).map((s: any) => <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>)}
+                    {visibleSubjects.map((s: any) => <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
