@@ -813,6 +813,10 @@ export interface Subject {
   name: string;
   /** @nullable */
   code?: string | null;
+  /** @nullable */
+  classId?: string | null;
+  /** @nullable */
+  className?: string | null;
 }
 
 export interface SubjectInput {

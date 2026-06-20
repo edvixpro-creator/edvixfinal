@@ -3841,6 +3841,8 @@ components:
         schoolId: { type: string }
         name: { type: string }
         code: { type: ["string", "null"] }
+        classId: { type: ["string", "null"] }
+        className: { type: ["string", "null"] }
       required: [id, schoolId, name]
     SubjectInput:
       type: object

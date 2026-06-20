@@ -2185,7 +2185,9 @@ export const ListSubjectsResponseItem = zod.object({
   "id": zod.string(),
   "schoolId": zod.string(),
   "name": zod.string(),
-  "code": zod.string().nullish()
+  "code": zod.string().nullish(),
+  "classId": zod.string().nullish(),
+  "className": zod.string().nullish()
 })
 export const ListSubjectsResponse = zod.array(ListSubjectsResponseItem)
 
