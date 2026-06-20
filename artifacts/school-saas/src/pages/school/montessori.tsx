@@ -505,8 +505,10 @@ function ReportTab() {
   const selectedExam = (allExams as any[]).find(e => e.id === examId);
   const selectedClass = (classes as any[]).find(c => c.id === classId);
 
-  const schoolName = (me as any)?.activeSchoolName ?? "School Name";
+  const schoolName    = (me as any)?.activeSchoolName    ?? "School Name";
   const schoolAddress = (me as any)?.activeSchoolAddress ?? "";
+  const schoolPhone   = (me as any)?.activeSchoolPhone   ?? "";
+  const schoolLogo    = (me as any)?.activeSchoolLogoUrl ?? "";
 
   const printCard = () => {
     if (!student || !selectedExam) return;
@@ -531,34 +533,58 @@ function ReportTab() {
       return `<tr><td style="padding:4px 8px">${h}</td><td style="text-align:center;padding:4px 8px;font-weight:700">${r}</td></tr>`;
     }).join("");
 
+    const printDate = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const logoHtml = schoolLogo
+      ? `<img src="${schoolLogo}" alt="logo" style="width:64px;height:64px;object-fit:contain;border-radius:4px;margin-right:14px;flex-shrink:0" />`
+      : `<div style="width:64px;height:64px;border-radius:50%;border:2px solid #555;display:flex;align-items:center;justify-content:center;margin-right:14px;flex-shrink:0;background:#f5f5f5">
+           <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+             <path d="M12 2 3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/>
+           </svg>
+         </div>`;
+
     w.document.write(`<html><head><title>Montessori Report — ${student.firstName} ${student.lastName}</title>
     <style>
-      body{font-family:'Times New Roman',Georgia,serif;margin:0;padding:30px;font-size:11px;color:#111}
-      .header{text-align:center;border-bottom:2px solid #333;padding-bottom:12px;margin-bottom:16px}
-      .header h1{margin:0 0 2px;font-size:20px;font-weight:900}
-      .header p{margin:2px 0;color:#555;font-size:10px}
-      .title{text-align:center;font-size:14px;font-weight:bold;letter-spacing:1px;margin:0 0 14px;text-transform:uppercase}
+      *{box-sizing:border-box}
+      body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:28px 32px;font-size:11px;color:#111}
+      .header{display:flex;align-items:center;justify-content:space-between;border-bottom:2.5px solid #222;padding-bottom:14px;margin-bottom:18px}
+      .header-left{display:flex;align-items:center}
+      .header-left-text{}
+      .header-left-text .school-name{font-size:18px;font-weight:800;color:#111;margin:0 0 3px;line-height:1.1}
+      .header-left-text .school-sub{font-size:9.5px;color:#555;margin:1.5px 0;display:flex;align-items:center;gap:4px}
+      .header-right{text-align:right}
+      .header-right .doc-title{font-size:15px;font-weight:900;letter-spacing:0.5px;text-transform:uppercase;margin:0 0 4px;color:#111}
+      .header-right .doc-meta{font-size:9.5px;color:#555;margin:2px 0}
       .info-table{width:100%;border-collapse:collapse;margin-bottom:16px}
       .info-table td{padding:4px 8px;font-size:10px;border:1px solid #ccc}
-      .info-table .label{color:#555;width:110px}
+      .info-table .label{color:#555;width:120px;background:#fafafa}
       .info-table .value{font-weight:bold}
       table.domain{width:100%;border-collapse:collapse;margin-bottom:14px}
       table.domain th{background:#f0f0f0;padding:5px 8px;font-size:10px;font-weight:700;border:1px solid #bbb}
       table.domain td{border:1px solid #ccc;font-size:10px}
-      .sec-title{font-size:11px;font-weight:700;margin:12px 0 5px;border-left:3px solid #7c3aed;padding-left:6px;text-transform:uppercase;letter-spacing:0.5px}
+      .sec-title{font-size:10.5px;font-weight:700;margin:12px 0 5px;border-left:3px solid #7c3aed;padding-left:6px;text-transform:uppercase;letter-spacing:0.5px}
       .remarks{border:1px solid #ccc;padding:8px;min-height:40px;font-size:10px;margin-bottom:14px;border-radius:4px}
-      .scale{display:flex;gap:10px;font-size:9px;margin-bottom:14px;flex-wrap:wrap}
-      .scale-item{padding:2px 8px;border-radius:12px;border:1px solid #ccc;background:#f9f9f9}
-      .sigs{display:flex;justify-content:space-between;margin-top:24px}
+      .scale{display:flex;gap:8px;font-size:9px;margin-bottom:14px;flex-wrap:wrap}
+      .scale-item{padding:2px 7px;border-radius:12px;border:1px solid #ccc;background:#f9f9f9}
+      .sigs{display:flex;justify-content:space-between;margin-top:28px}
       .sig{text-align:center;width:30%}
       .sig-line{border-top:1px solid #333;margin-bottom:4px}
       .sig p{font-size:9px;color:#555;margin:0}
     </style></head><body>
     <div class="header">
-      <h1>${schoolName}</h1>
-      ${schoolAddress ? `<p>${schoolAddress}</p>` : ""}
+      <div class="header-left">
+        ${logoHtml}
+        <div class="header-left-text">
+          <p class="school-name">${schoolName}</p>
+          ${schoolAddress ? `<p class="school-sub"><span>📍</span> ${schoolAddress}</p>` : ""}
+          ${schoolPhone   ? `<p class="school-sub"><span>📞</span> ${schoolPhone}</p>`   : ""}
+        </div>
+      </div>
+      <div class="header-right">
+        <p class="doc-title">Montessori Assessment</p>
+        <p class="doc-meta">Term: <b>${selectedExam?.name ?? "—"}</b></p>
+        <p class="doc-meta">Printed on ${printDate}</p>
+      </div>
     </div>
-    <div class="title">Montessori Assessment Report Card</div>
     <table class="info-table">
       <tr>
         <td class="label">Student Name</td><td class="value" colspan="3">${student.firstName} ${student.lastName}</td>
