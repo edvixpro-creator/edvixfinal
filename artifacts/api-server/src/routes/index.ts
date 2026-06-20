@@ -27,6 +27,7 @@ import staffAssessmentRouter from "./staff-assessment";
 import calendarRouter from "./calendar";
 import sessionsRouter from "./sessions";
 import customAuthRouter from "./custom-auth";
+import montessoriRouter from "./montessori";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -67,5 +68,6 @@ router.use(frontDeskRouter);
 router.use(staffAssessmentRouter);
 router.use(calendarRouter);
 router.use(sessionsRouter);
+router.use(montessoriRouter);
 
 export default router;

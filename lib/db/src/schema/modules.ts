@@ -292,6 +292,27 @@ export const performancePermissionsTable = pgTable("performance_permissions", {
 });
 
 // ── Calendar Events ──────────────────────────────────────────────────────────
+export const montessoriSkillsTable = pgTable("montessori_skills", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  schoolId: uuid("school_id").notNull(),
+  name: text("name").notNull(),
+  area: text("area").notNull().default("general"),
+  displayOrder: integer("display_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const montessoriAssessmentsTable = pgTable("montessori_assessments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  schoolId: uuid("school_id").notNull(),
+  studentId: uuid("student_id").notNull(),
+  skillId: uuid("skill_id").notNull(),
+  rating: text("rating").notNull().default("not_introduced"),
+  term: text("term"),
+  notes: text("notes"),
+  assessedBy: uuid("assessed_by"),
+  assessedAt: timestamp("assessed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const calendarEventsTable = pgTable("calendar_events", {
   id: uuid("id").primaryKey().defaultRandom(),
   schoolId: uuid("school_id").notNull(),
