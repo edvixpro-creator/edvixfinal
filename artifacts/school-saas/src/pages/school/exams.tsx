@@ -112,7 +112,6 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
   const [examType,       setExamType]       = useState(exam?.examType ?? "");
   const [classId,        setClassId]        = useState(exam?.classId ?? "");
   const [classIds,       setClassIds]       = useState<string[]>([]);
-  const [subjectId,      setSubjectId]      = useState(exam?.subjectId ?? "");
   const [termId,         setTermId]         = useState(exam?.termId ?? "");
   const [maxMarks,       setMaxMarks]       = useState(String(exam?.maxMarks ?? 100));
   const [passingMarks,   setPassingMarks]   = useState(String(exam?.passingMarks ?? ""));
@@ -127,7 +126,6 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
   const [finalWeightage, setFinalWeightage] = useState(String((exam as any)?.finalWeightage ?? ""));
 
   const { data: classes } = useListClasses({ query: { queryKey: getListClassesQueryKey() } });
-  const { data: subjects } = useListSubjects({ query: { queryKey: getListSubjectsQueryKey() } });
   const { data: terms }   = useListTerms({ query: { queryKey: getListTermsQueryKey() } });
 
   // Sync classIds whenever the exam or the class list (async) becomes available
@@ -177,7 +175,6 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
     setName(exam?.name ?? "");
     setExamType(exam?.examType ?? "");
     setClassId(exam?.classId ?? "");
-    setSubjectId(exam?.subjectId ?? "");
     setTermId(exam?.termId ?? "");
     setMaxMarks(String(exam?.maxMarks ?? 100));
     setPassingMarks(String(exam?.passingMarks ?? ""));
@@ -202,7 +199,7 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
       name: name.trim(),
       category,
       examType: examType || null,
-      subjectId: subjectId || null,
+      subjectId: null,
       termId: termId || null,
       maxMarks: Number(maxMarks),
       passingMarks: passingMarks ? Number(passingMarks) : null,
@@ -456,16 +453,6 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
                 <SelectContent>
                   <SelectItem value="_none_">— None —</SelectItem>
                   {classes?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>Subject</Label>
-              <Select value={subjectId || "_none_"} onValueChange={v => setSubjectId(v === "_none_" ? "" : v)}>
-                <SelectTrigger><SelectValue placeholder="Select subject" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="_none_">— None —</SelectItem>
-                  {subjects?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -1016,6 +1003,7 @@ function MarksEntryTab() {
 
   const entries = roster?.entries ?? [];
   const selectedExam = (allExams ?? []).find(e => e.id === loadedExamId);
+  const loadedSubjectName = (meAllSubjects ?? []).find((s: any) => s.id === loadedSubjectId)?.name ?? null;
   const displayTotalMarks = customTotalMarks !== "" ? Number(customTotalMarks) : (selectedExam?.maxMarks ?? null);
 
   useEffect(() => {
@@ -1266,14 +1254,14 @@ function MarksEntryTab() {
         {/* Load button */}
         <div className="px-5 pb-4 flex items-center gap-3">
           <Button
-            onClick={() => { if (examId) { setLoadedExamId(examId); setLoadedSubjectId(meFilterSubject); } }}
-            disabled={!examId}
+            onClick={() => { if (examId && meFilterSubject) { setLoadedExamId(examId); setLoadedSubjectId(meFilterSubject); } }}
+            disabled={!examId || !meFilterSubject}
             className="gap-2"
           >
             Load Results
           </Button>
-          {!examId && (
-            <span className="text-sm text-muted-foreground">Select a class and exam first</span>
+          {(!examId || !meFilterSubject) && (
+            <span className="text-sm text-muted-foreground">Select a class, subject and exam first</span>
           )}
         </div>
       </div>
@@ -1285,8 +1273,8 @@ function MarksEntryTab() {
             {selectedExam.className && (
               <span>Class: <strong className="text-foreground">{selectedExam.className}</strong></span>
             )}
-            {selectedExam.subjectName && (
-              <span>Subject: <strong className="text-foreground">{selectedExam.subjectName}</strong></span>
+            {loadedSubjectName && (
+              <span>Subject: <strong className="text-foreground">{loadedSubjectName}</strong></span>
             )}
           </div>
           <div className="flex items-center gap-2">

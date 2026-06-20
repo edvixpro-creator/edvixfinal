@@ -2017,6 +2017,16 @@ paths:
           required: true
           schema:
             type: string
+        - name: subjectId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: classId
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Roster
@@ -3971,6 +3981,8 @@ components:
       type: object
       properties:
         examId: { type: string }
+        subjectId: { type: ["string", "null"] }
+        classId: { type: ["string", "null"] }
         entries:
           type: array
           items:

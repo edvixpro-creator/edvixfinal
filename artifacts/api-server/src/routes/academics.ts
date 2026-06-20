@@ -1179,11 +1179,10 @@ router.get("/exams/class-result-cards", async (req, res): Promise<void> => {
   if (termId) examConds.push(eq(examsTable.termId, termId));
   const exams = await db.select().from(examsTable).where(and(...examConds));
 
-  const subjectIds = [...new Set(exams.filter(e => e.subjectId).map(e => e.subjectId!))];
-  const subjects = subjectIds.length
-    ? await db.select().from(subjectsTable).where(inArray(subjectsTable.id, subjectIds))
-    : [];
-  const subjectMap = new Map(subjects.map(s => [s.id, s.name]));
+  // All subjects of this school, so per-subject grade rows resolve to a name.
+  const allSchoolSubjects = await db.select().from(subjectsTable)
+    .where(eq(subjectsTable.schoolId, ctx.schoolId!));
+  const subjectMap = new Map(allSchoolSubjects.map(s => [s.id, s.name]));
 
   const gradeConfig = await db.select().from(gradeConfigTable)
     .where(eq(gradeConfigTable.schoolId, ctx.schoolId!))
@@ -1205,15 +1204,26 @@ router.get("/exams/class-result-cards", async (req, res): Promise<void> => {
     ? await db.select().from(gradesTable).where(inArray(gradesTable.examId, examIds))
     : [];
 
+  const examById = new Map(exams.map(e => [e.id, e]));
+
   const studentResults = students.map(student => {
     const subjectSummary = new Map<string, { subjectName: string; obtained: number; max: number; isAbsent: boolean }>();
     let totalObtained = 0;
     let totalMax = 0;
 
-    for (const exam of exams) {
-      const grade = allGrades.find(g => g.examId === exam.id && g.studentId === student.id);
-      const subKey = exam.subjectId ?? `__no_sub_${exam.id}`;
-      const subName = exam.subjectId ? (subjectMap.get(exam.subjectId) ?? "General") : exam.name;
+    // One exam covers all subjects of the class; marks are entered per subject,
+    // so each grade row carries its own subjectId. Group rows by subject.
+    const studentGrades = allGrades.filter(g => g.studentId === student.id && examById.has(g.examId));
+    // Exams that already have per-subject grades for this student — used to ignore
+    // any legacy "combined" (no-subject) grade so it doesn't show as an extra row.
+    const examsWithSubjectGrades = new Set(studentGrades.filter(g => g.subjectId).map(g => g.examId));
+    for (const grade of studentGrades) {
+      if (!grade.subjectId && examsWithSubjectGrades.has(grade.examId)) continue;
+      const exam = examById.get(grade.examId)!;
+      const subKey = grade.subjectId ?? `__exam_${grade.examId}`;
+      const subName = grade.subjectId
+        ? (subjectMap.get(grade.subjectId) ?? "Subject")
+        : exam.name;
 
       if (!subjectSummary.has(subKey)) {
         subjectSummary.set(subKey, { subjectName: subName, obtained: 0, max: 0, isAbsent: false });
@@ -1222,8 +1232,8 @@ router.get("/exams/class-result-cards", async (req, res): Promise<void> => {
       entry.max += exam.maxMarks;
       totalMax += exam.maxMarks;
 
-      const isAbsent = grade?.isAbsent ?? false;
-      const marks = grade?.marks ?? null;
+      const isAbsent = grade.isAbsent ?? false;
+      const marks = grade.marks ?? null;
       if (!isAbsent && marks != null) {
         entry.obtained += marks;
         totalObtained += marks;
@@ -1441,13 +1451,16 @@ router.get("/grades", async (req, res): Promise<void> => {
   const exam = await serializeExam(ctx.schoolId!, q.data.examId);
   if (!exam) { res.status(404).json({ error: "Exam not found" }); return; }
   const rosterClassId = (req.query.classId as string | undefined) || exam.classId || null;
+  // Exams are subject-agnostic; marks are entered per subject. Authorize the
+  // teacher against the requested subject (not exam.subjectId, which is null).
+  const authSubjectId = q.data.subjectId ?? exam.subjectId;
   if (ctx.role === "teacher") {
     if (exam.classId) {
-      if (!(await teacherHandlesClass(ctx, exam.classId, exam.subjectId))) {
+      if (!(await teacherHandlesClass(ctx, exam.classId, authSubjectId))) {
         res.status(403).json({ error: "Forbidden" }); return;
       }
     } else if (rosterClassId) {
-      if (!(await teacherHandlesClass(ctx, rosterClassId, exam.subjectId))) {
+      if (!(await teacherHandlesClass(ctx, rosterClassId, authSubjectId))) {
         res.status(403).json({ error: "Forbidden" }); return;
       }
     }
@@ -1502,13 +1515,15 @@ router.post("/grades", async (req, res): Promise<void> => {
   const exam = await serializeExam(ctx.schoolId!, parsed.data.examId);
   if (!exam) { res.status(404).json({ error: "Exam not found" }); return; }
   const saveClassId = (req.body.classId as string | undefined) || exam.classId || null;
+  // Exams are subject-agnostic; authorize the teacher against the subject being saved.
+  const saveAuthSubjectId = parsed.data.subjectId ?? exam.subjectId;
   if (ctx.role === "teacher") {
     if (exam.classId) {
-      if (!(await teacherHandlesClass(ctx, exam.classId, exam.subjectId))) {
+      if (!(await teacherHandlesClass(ctx, exam.classId, saveAuthSubjectId))) {
         res.status(403).json({ error: "Forbidden" }); return;
       }
     } else if (saveClassId) {
-      if (!(await teacherHandlesClass(ctx, saveClassId, exam.subjectId))) {
+      if (!(await teacherHandlesClass(ctx, saveClassId, saveAuthSubjectId))) {
         res.status(403).json({ error: "Forbidden" }); return;
       }
     }

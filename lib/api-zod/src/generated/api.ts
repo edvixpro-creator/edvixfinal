@@ -2540,7 +2540,9 @@ export const SaveGradeConfigResponse = zod.array(SaveGradeConfigResponseItem)
  * @summary Get the marks roster for an exam
  */
 export const GetGradeRosterQueryParams = zod.object({
-  "examId": zod.coerce.string()
+  "examId": zod.coerce.string(),
+  "subjectId": zod.coerce.string().optional(),
+  "classId": zod.coerce.string().optional()
 })
 
 export const GetGradeRosterResponse = zod.object({
@@ -2582,6 +2584,8 @@ export const GetGradeRosterResponse = zod.object({
  */
 export const SaveGradesBody = zod.object({
   "examId": zod.string(),
+  "subjectId": zod.string().nullish(),
+  "classId": zod.string().nullish(),
   "entries": zod.array(zod.object({
   "studentId": zod.string(),
   "marks": zod.number().nullish(),
@@ -3529,9 +3533,6 @@ export const SendMessageBody = zod.object({
 
 export const GetTeacherSummaryResponse = zod.object({
   "teacherName": zod.string(),
-  "photoUrl": zod.string().nullish(),
-  "assessmentScore": zod.number().nullish(),
-  "assessmentGrade": zod.string().nullish(),
   "classCount": zod.number(),
   "studentCount": zod.number(),
   "todayTimetable": zod.array(zod.object({

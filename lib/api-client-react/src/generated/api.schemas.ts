@@ -1014,6 +1014,10 @@ export type SaveGradesInputEntriesItem = {
 
 export interface SaveGradesInput {
   examId: string;
+  /** @nullable */
+  subjectId?: string | null;
+  /** @nullable */
+  classId?: string | null;
   entries: SaveGradesInputEntriesItem[];
 }
 
@@ -2841,6 +2845,8 @@ status?: string;
 
 export type GetGradeRosterParams = {
 examId: string;
+subjectId?: string;
+classId?: string;
 };
 
 export type GetTimetableParams = {

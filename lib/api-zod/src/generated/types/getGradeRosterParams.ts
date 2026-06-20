@@ -8,4 +8,6 @@
 
 export type GetGradeRosterParams = {
 examId: string;
+subjectId?: string;
+classId?: string;
 };

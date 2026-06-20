@@ -9,5 +9,9 @@ import type { SaveGradesInputEntriesItem } from './saveGradesInputEntriesItem';
 
 export interface SaveGradesInput {
   examId: string;
+  /** @nullable */
+  subjectId?: string | null;
+  /** @nullable */
+  classId?: string | null;
   entries: SaveGradesInputEntriesItem[];
 }
