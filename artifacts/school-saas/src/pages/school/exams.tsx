@@ -112,6 +112,7 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
   const [examType,       setExamType]       = useState(exam?.examType ?? "");
   const [classId,        setClassId]        = useState(exam?.classId ?? "");
   const [classIds,       setClassIds]       = useState<string[]>([]);
+  const [sectionId,      setSectionId]      = useState((exam as any)?.sectionId ?? "");
   const [termId,         setTermId]         = useState(exam?.termId ?? "");
   const [maxMarks,       setMaxMarks]       = useState(String(exam?.maxMarks ?? 100));
   const [passingMarks,   setPassingMarks]   = useState(String(exam?.passingMarks ?? ""));
@@ -127,6 +128,18 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
 
   const { data: classes } = useListClasses({ query: { queryKey: getListClassesQueryKey() } });
   const { data: terms }   = useListTerms({ query: { queryKey: getListTermsQueryKey() } });
+  const { data: allFormSections } = useListSections(undefined, { query: { queryKey: getListSectionsQueryKey() } });
+
+  // For the test form (multi-class), only show sections when exactly 1 class is selected
+  const activeFormClassId = useMemo(() => {
+    if (classId) return classId;
+    if (classIds.length === 1) return classIds[0];
+    return "";
+  }, [classId, classIds]);
+  const formSections = useMemo(
+    () => activeFormClassId ? (allFormSections ?? []).filter((s: any) => s.classId === activeFormClassId) : [],
+    [allFormSections, activeFormClassId]
+  );
 
   // Sync classIds whenever the exam or the class list (async) becomes available
   useEffect(() => {
@@ -175,6 +188,7 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
     setName(exam?.name ?? "");
     setExamType(exam?.examType ?? "");
     setClassId(exam?.classId ?? "");
+    setSectionId((exam as any)?.sectionId ?? "");
     setTermId(exam?.termId ?? "");
     setMaxMarks(String(exam?.maxMarks ?? 100));
     setPassingMarks(String(exam?.passingMarks ?? ""));
@@ -201,6 +215,7 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
       examType: examType || null,
       subjectId: null,
       termId: termId || null,
+      sectionId: sectionId || null,
       maxMarks: Number(maxMarks),
       passingMarks: passingMarks ? Number(passingMarks) : null,
       date: date || null,
@@ -314,6 +329,24 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
                 </div>
               </div>
             </div>
+
+            {/* Section row — only when exactly 1 class is selected */}
+            {activeFormClassId && (
+              <div className="space-y-1">
+                <Label className="text-sm text-muted-foreground">
+                  Section <span className="text-xs">(optional — leave blank for whole class)</span>
+                </Label>
+                <Select value={sectionId || "_none_"} onValueChange={v => setSectionId(v === "_none_" ? "" : v)}>
+                  <SelectTrigger className="h-10">
+                    <SelectValue placeholder="— All Sections —" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="_none_">— All Sections —</SelectItem>
+                    {formSections.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* Row 2: Final Weightage + Start Date + End Date */}
             <div className="grid grid-cols-3 gap-3">
@@ -448,11 +481,21 @@ function ExamFormDialog({ open, onClose, onSaved, category, exam }: ExamFormProp
             </div>
             <div className="space-y-1">
               <Label>Class</Label>
-              <Select value={classId || "_none_"} onValueChange={v => setClassId(v === "_none_" ? "" : v)}>
+              <Select value={classId || "_none_"} onValueChange={v => { setClassId(v === "_none_" ? "" : v); setSectionId(""); }}>
                 <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="_none_">— None —</SelectItem>
                   {classes?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Section</Label>
+              <Select value={sectionId || "_none_"} onValueChange={v => setSectionId(v === "_none_" ? "" : v)} disabled={!classId}>
+                <SelectTrigger><SelectValue placeholder="All sections" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_none_">— All Sections —</SelectItem>
+                  {formSections.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
