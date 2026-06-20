@@ -1377,17 +1377,40 @@ router.get("/exams/:examId/results", async (req, res): Promise<void> => {
       ? await db.select().from(studentsTable).where(inArray(studentsTable.classId, multiIds)).orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName)
       : [];
   const gradeRows = await db.select().from(gradesTable).where(eq(gradesTable.examId, exam.id));
-  const byStudent = new Map(gradeRows.map(g => [g.studentId, g]));
+  // One exam covers all subjects; marks are entered per subject, so each student
+  // can have several grade rows. Group them and sum across subjects per student.
+  const gradesByStudent = new Map<string, typeof gradeRows>();
+  for (const g of gradeRows) {
+    const arr = gradesByStudent.get(g.studentId) ?? [];
+    arr.push(g);
+    gradesByStudent.set(g.studentId, arr);
+  }
   // passingMarks is stored as a PERCENTAGE (set at exam creation); fallback 40%
   const passingPercent = exam.passingMarks ?? 40;
-  const passingMarks = Math.round((passingPercent / 100) * exam.maxMarks * 10) / 10;
 
   const entries = students.map(s => {
-    const g = byStudent.get(s.id);
-    const isAbsent = g?.isAbsent ?? false;
-    const marks = isAbsent ? null : (g?.marks ?? null);
-    const pct = marks != null ? Math.round((marks / exam.maxMarks) * 1000) / 10 : null;
-    const isPass = !isAbsent && marks != null && marks >= passingMarks;
+    const sg = gradesByStudent.get(s.id) ?? [];
+    // Ignore a legacy combined (no-subject) grade when per-subject grades exist.
+    const hasSubjectGrades = sg.some(g => g.subjectId);
+    const counted = sg.filter(g => !(hasSubjectGrades && !g.subjectId));
+
+    let totalMarks: number | null = null;
+    let maxTotalMarks = 0;
+    let anyPresent = false;
+    let anyAbsent = false;
+    for (const g of counted) {
+      maxTotalMarks += exam.maxMarks;
+      if (g.isAbsent) { anyAbsent = true; continue; }
+      if (g.marks != null) { totalMarks = (totalMarks ?? 0) + g.marks; anyPresent = true; }
+    }
+
+    // Absent only when there is an entry, nothing present, and an absent flag.
+    const isAbsent = counted.length > 0 && !anyPresent && anyAbsent;
+    const marks = isAbsent ? null : totalMarks;
+    const pct = (marks != null && maxTotalMarks > 0)
+      ? Math.round((marks / maxTotalMarks) * 1000) / 10
+      : null;
+    const isPass = !isAbsent && pct != null && pct >= passingPercent;
     let grade: string | null = null;
     let gpa: number | null = null;
     if (pct != null) {
@@ -1399,21 +1422,26 @@ router.get("/exams/:examId/results", async (req, res): Promise<void> => {
         grade = gradeLetter(pct);
       }
     }
+    const remarks = counted.map(g => g.teacherRemarks).filter(Boolean).join("; ") || null;
     return {
       studentId: s.id,
       studentName: `${s.firstName} ${s.lastName}`,
       rollNumber: s.admissionNo ?? null,
       totalMarks: marks,
-      maxTotalMarks: exam.maxMarks,
+      maxTotalMarks,
       percentage: pct,
       grade,
       gpa,
       isPass,
       isAbsent,
-      teacherRemarks: g?.teacherRemarks ?? null,
+      teacherRemarks: remarks,
       rank: null as number | null,
     };
   });
+
+  // Representative full max = the largest per-student total (all subjects entered).
+  const fullMaxMarks = entries.reduce((m, e) => Math.max(m, e.maxTotalMarks), exam.maxMarks);
+  const passingMarks = Math.round((passingPercent / 100) * fullMaxMarks * 10) / 10;
 
   const ranked = entries.filter(e => e.percentage != null && !e.isAbsent)
     .sort((a, b) => (b.percentage ?? 0) - (a.percentage ?? 0));
@@ -1431,7 +1459,7 @@ router.get("/exams/:examId/results", async (req, res): Promise<void> => {
 
   res.json({
     examId: exam.id, examName: exam.name, className: exam.className,
-    maxMarks: exam.maxMarks, passingMarks, passingPercent,
+    maxMarks: fullMaxMarks, passingMarks, passingPercent,
     totalStudents: entries.length,
     passedStudents: entries.filter(e => e.isPass).length,
     failedStudents: entries.filter(e => !e.isAbsent && e.totalMarks != null && !e.isPass).length,
