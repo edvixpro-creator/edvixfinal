@@ -57,6 +57,10 @@ export default function CurriculumMapsPage({ onDrill }: { onDrill: (map: Curricu
   const { data: subjects = [] } = useListSubjects();
   const { data: terms = [] } = useListTerms();
 
+  const subjectsForFilter = filterClass
+    ? subjects.filter((s: any) => s.classId === filterClass)
+    : subjects;
+
   const load = () => {
     const params = new URLSearchParams();
     if (filterClass)   params.set("classId", filterClass);
@@ -125,7 +129,7 @@ export default function CurriculumMapsPage({ onDrill }: { onDrill: (map: Curricu
 
       {/* Filters */}
       <div className="flex gap-2 flex-wrap">
-        <Select value={filterClass || "__all"} onValueChange={v => setFilterClass(v === "__all" ? "" : v)}>
+        <Select value={filterClass || "__all"} onValueChange={v => { setFilterClass(v === "__all" ? "" : v); setFilterSubject(""); }}>
           <SelectTrigger className="h-8 text-xs w-36"><SelectValue placeholder="All Classes" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="__all">All Classes</SelectItem>
@@ -136,7 +140,7 @@ export default function CurriculumMapsPage({ onDrill }: { onDrill: (map: Curricu
           <SelectTrigger className="h-8 text-xs w-36"><SelectValue placeholder="All Subjects" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="__all">All Subjects</SelectItem>
-            {subjects.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+            {subjectsForFilter.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterStatus || "__all"} onValueChange={v => setFilterStatus(v === "__all" ? "" : v)}>

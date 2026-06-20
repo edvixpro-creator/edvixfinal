@@ -521,7 +521,7 @@ export default function LessonPlansPage() {
 
       {/* Filters */}
       <div className="flex gap-2 flex-wrap">
-        <Select value={filterClass || "__all"} onValueChange={v => setFilterClass(v === "__all" ? "" : v)}>
+        <Select value={filterClass || "__all"} onValueChange={v => { setFilterClass(v === "__all" ? "" : v); setFilterSubject(""); }}>
           <SelectTrigger className="h-8 text-xs w-36"><SelectValue placeholder="All Classes" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="__all">All Classes</SelectItem>
@@ -532,7 +532,9 @@ export default function LessonPlansPage() {
           <SelectTrigger className="h-8 text-xs w-36"><SelectValue placeholder="All Subjects" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="__all">All Subjects</SelectItem>
-            {subjects.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+            {(filterClass ? (subjects as any[]).filter(s => s.classId === filterClass) : subjects).map((s: any) => (
+              <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -740,7 +742,7 @@ export default function LessonPlansPage() {
                     <Label className="text-xs">Grade</Label>
                     <Select
                       value={String(form.classId || "")}
-                      onValueChange={v => { f("classId", v); f("curriculumId", ""); f("chapterId", ""); f("topicId", ""); }}
+                      onValueChange={v => { f("classId", v); f("subjectId", ""); f("curriculumId", ""); f("chapterId", ""); f("topicId", ""); }}
                     >
                       <SelectTrigger><SelectValue placeholder="Select Class" /></SelectTrigger>
                       <SelectContent>{classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
@@ -753,7 +755,11 @@ export default function LessonPlansPage() {
                       onValueChange={v => { f("subjectId", v); f("curriculumId", ""); f("chapterId", ""); f("topicId", ""); }}
                     >
                       <SelectTrigger><SelectValue placeholder="Select Subject" /></SelectTrigger>
-                      <SelectContent>{subjects.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                      <SelectContent>
+                        {(form.classId ? (subjects as any[]).filter(s => s.classId === form.classId) : subjects).map((s: any) => (
+                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                   </div>
                   <div>
