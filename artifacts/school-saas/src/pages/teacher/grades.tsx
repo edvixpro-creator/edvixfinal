@@ -92,13 +92,13 @@ export default function TeacherGradesPage() {
     { query: { queryKey: getListSectionsQueryKey(classId ? { classId } : undefined), enabled: !!classId } },
   );
 
-  // Subjects filtered by selected class
-  const { data: subjects } = useListSubjects(
-    { query: { queryKey: getListSubjectsQueryKey(classId ? { classId } : undefined), enabled: !!classId } },
-  );
+  // Load all subjects; filter client-side to those assigned to the selected class or school-wide (no classId)
+  const { data: subjects } = useListSubjects({
+    query: { queryKey: getListSubjectsQueryKey() },
+  });
   const classSubjects = classId
     ? (subjects ?? []).filter((s: any) => !s.classId || s.classId === classId)
-    : [];
+    : (subjects ?? []);
 
   // Exams for this class
   const { data: exams } = useListExams(
