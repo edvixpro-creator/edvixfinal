@@ -1,6 +1,6 @@
 import { useGetTeacherClasses, getGetTeacherClassesQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, BookOpen, School, ClipboardCheck, ChevronRight, GraduationCap, Calendar } from "lucide-react";
+import { Users, School, ClipboardCheck, ChevronRight, GraduationCap, Calendar, Hash } from "lucide-react";
 import { EmptyState, ModuleDisabledPage } from "@/components/portal";
 import { useModuleVisibility } from "@/contexts/module-visibility-context";
 import { Link } from "wouter";
@@ -23,7 +23,6 @@ export default function TeacherClassesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page header */}
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-black text-slate-800">My Classes</h1>
@@ -35,13 +34,12 @@ export default function TeacherClassesPage() {
 
       {isLoading ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map(i => <Skeleton key={i} className="h-60 rounded-2xl" />)}
+          {[1, 2, 3].map(i => <Skeleton key={i} className="h-64 rounded-2xl" />)}
         </div>
       ) : classes && classes.length > 0 ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {classes.map((c, idx) => {
             const pal = PALETTES[idx % PALETTES.length];
-            const displayName = c.section ? `${c.name} — ${c.section}` : c.name;
             const roles: string[] = (c as any).roles ?? [];
             const isClassTeacher = roles.includes("class_teacher");
 
@@ -67,11 +65,27 @@ export default function TeacherClassesPage() {
                     )}
                   </div>
 
-                  {/* Class name + teacher */}
+                  {/* Class name */}
                   <div>
-                    <p className="font-black text-lg text-slate-800 leading-tight">{displayName}</p>
+                    <p className="font-black text-lg text-slate-800 leading-tight">{c.name}</p>
+
+                    {/* Grade + Section pills — always show grade, show section when available */}
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      {c.gradeLevel && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                          <GraduationCap size={10} /> Grade {c.gradeLevel}
+                        </span>
+                      )}
+                      {c.section && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{ background: pal.badge, color: pal.text }}>
+                          <Hash size={9} /> {c.section}
+                        </span>
+                      )}
+                    </div>
+
                     {c.classTeacherName && (
-                      <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+                      <p className="text-xs text-slate-400 mt-2 flex items-center gap-1">
                         <GraduationCap size={11} />
                         <span className="font-medium text-slate-600">{c.classTeacherName}</span>
                       </p>
@@ -94,7 +108,7 @@ export default function TeacherClassesPage() {
                     </div>
                   </div>
 
-                  {/* Attendance button only */}
+                  {/* Attendance button */}
                   <Link href={`/teacher/attendance?classId=${c.id}`}>
                     <button type="button"
                       className="w-full flex items-center justify-center gap-2 text-sm font-bold py-2.5 px-4 rounded-xl text-white transition-all hover:opacity-90 active:scale-[.98]"
