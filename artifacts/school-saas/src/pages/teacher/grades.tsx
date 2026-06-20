@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -32,7 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, Loader2, TrendingUp } from "lucide-react";
+import { CheckCircle2, Loader2, TrendingUp, RefreshCw } from "lucide-react";
 import { RemarkBadge } from "@/components/remark-badge";
 
 interface GradeEntry {
@@ -69,8 +70,10 @@ export default function TeacherGradesPage() {
   const [classId, setClassId] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [subjectId, setSubjectId] = useState("");
-  const [totalMarksInput, setTotalMarksInput] = useState(""); // editable override
-  const [passingMarksInput, setPassingMarksInput] = useState(""); // editable override
+  const [examId, setExamId] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [totalMarksInput, setTotalMarksInput] = useState("");
+  const [passingMarksInput, setPassingMarksInput] = useState("");
 
   const [localMarks, setLocalMarks] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Set<string>>(new Set());
@@ -84,47 +87,50 @@ export default function TeacherGradesPage() {
     query: { queryKey: getGetTeacherClassesQueryKey() },
   });
 
-  // Sections filtered to the selected class only
   const { data: sections } = useListSections(
     classId ? { classId } : undefined,
     { query: { queryKey: getListSectionsQueryKey(classId ? { classId } : undefined), enabled: !!classId } },
   );
 
-  const { data: subjects } = useListSubjects({
-    query: { queryKey: getListSubjectsQueryKey() },
-  });
+  // Subjects filtered by selected class
+  const { data: subjects } = useListSubjects(
+    { query: { queryKey: getListSubjectsQueryKey(classId ? { classId } : undefined), enabled: !!classId } },
+  );
+  const classSubjects = classId
+    ? (subjects ?? []).filter((s: any) => !s.classId || s.classId === classId)
+    : [];
 
-  // Exams for this class (includes school-wide exams with null classId)
+  // Exams for this class
   const { data: exams } = useListExams(
     { classId: classId || undefined },
     { query: { queryKey: getListExamsQueryKey({ classId: classId || undefined }), enabled: !!classId } },
   );
 
-  // Client-side filter by section and subject
+  // Filter exams by section + subject
   const matchedExams = (exams ?? []).filter((e) => {
     if (sectionId && e.sectionId && e.sectionId !== sectionId) return false;
     if (subjectId && e.subjectId && e.subjectId !== subjectId) return false;
     return true;
   });
 
-  const [examId, setExamId] = useState("");
+  // Reset examId when it's no longer in the matched list
   useEffect(() => {
-    if (matchedExams.length === 1) {
-      setExamId(matchedExams[0].id);
-    } else if (!matchedExams.find((e) => e.id === examId)) {
+    if (examId && !matchedExams.find((e) => e.id === examId)) {
       setExamId("");
+      setLoaded(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchedExams.map((e) => e.id).join(",")]);
 
   const resolvedExam = matchedExams.find((e) => e.id === examId) ?? null;
 
-  // Seed totalMarksInput + passingMarksInput once per exam selection; never overwrite user edits
+  // Seed totalMarksInput + passingMarksInput once per exam selection
   const totalMarksSeeded = useRef(false);
   useEffect(() => {
     totalMarksSeeded.current = false;
     setTotalMarksInput("");
     setPassingMarksInput("");
+    setLoaded(false);
   }, [examId]);
   useEffect(() => {
     if (resolvedExam && !totalMarksSeeded.current) {
@@ -138,8 +144,6 @@ export default function TeacherGradesPage() {
     ? Number(totalMarksInput)
     : resolvedExam?.maxMarks ?? null;
 
-  // Passing is stored as a PERCENTAGE (set at exam creation). Prefer the local
-  // override input, then the exam's configured passing %, else 40% fallback.
   const passingPct = passingMarksInput.trim() !== "" && !isNaN(Number(passingMarksInput))
     ? Number(passingMarksInput)
     : resolvedExam?.passingMarks ?? 40;
@@ -153,7 +157,7 @@ export default function TeacherGradesPage() {
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
-    enabled: !!examId && !!classId,
+    enabled: !!examId && !!classId && loaded,
   });
 
   const rosterEntries = roster?.entries ?? [];
@@ -259,19 +263,19 @@ export default function TeacherGradesPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Grade Entry</h1>
-        <p className="text-muted-foreground">Marks auto-save as you type</p>
+        <p className="text-muted-foreground">Select filters then click Load to enter marks</p>
       </div>
 
       {/* Filter panel */}
-      <div className="bg-white border rounded-xl p-4 shadow-sm">
+      <div className="bg-white border rounded-xl p-4 shadow-sm space-y-3">
         <div className="flex flex-wrap gap-3 items-end">
 
           {/* Class */}
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground font-medium">Class</Label>
             {classesLoading ? <Skeleton className="h-9 w-36" /> : (
-              <Select value={classId} onValueChange={(v) => { setClassId(v); setSectionId(""); setSubjectId(""); setExamId(""); }}>
-                <SelectTrigger className="w-36 h-9"><SelectValue placeholder="Select" /></SelectTrigger>
+              <Select value={classId} onValueChange={(v) => { setClassId(v); setSectionId(""); setSubjectId(""); setExamId(""); setLoaded(false); }}>
+                <SelectTrigger className="w-36 h-9"><SelectValue placeholder="Select class" /></SelectTrigger>
                 <SelectContent>
                   {classes?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
@@ -279,97 +283,99 @@ export default function TeacherGradesPage() {
             )}
           </div>
 
-          {/* Section — filtered to selected class */}
+          {/* Section */}
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground font-medium">Section</Label>
-            <Select value={sectionId || "all"} onValueChange={(v) => setSectionId(v === "all" ? "" : v)} disabled={!classId}>
+            <Select value={sectionId || "all"} onValueChange={(v) => { setSectionId(v === "all" ? "" : v); setExamId(""); setLoaded(false); }} disabled={!classId}>
               <SelectTrigger className="w-32 h-9"><SelectValue placeholder="All" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="all">All sections</SelectItem>
                 {sections?.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
 
-          {/* Subject */}
+          {/* Subject — filtered to selected class */}
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground font-medium">Subject</Label>
-            <Select value={subjectId || "all"} onValueChange={(v) => setSubjectId(v === "all" ? "" : v)} disabled={!classId}>
+            <Select value={subjectId || "all"} onValueChange={(v) => { setSubjectId(v === "all" ? "" : v); setExamId(""); setLoaded(false); }} disabled={!classId}>
               <SelectTrigger className="w-36 h-9"><SelectValue placeholder="All" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                {subjects?.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                <SelectItem value="all">All subjects</SelectItem>
+                {classSubjects.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
 
-          {/* Total Marks — editable */}
+          {/* Exam — always visible once class is selected */}
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground font-medium">Total Marks</Label>
-            <Input
-              type="number"
-              min={1}
-              value={totalMarksInput}
-              onChange={(e) => setTotalMarksInput(e.target.value)}
-              placeholder="e.g. 100"
-              disabled={!classId}
-              className="w-28 h-9 text-sm font-semibold"
-            />
+            <Label className="text-xs text-muted-foreground font-medium">Exam</Label>
+            <Select value={examId || "_none_"} onValueChange={(v) => { setExamId(v === "_none_" ? "" : v); setLoaded(false); }} disabled={!classId}>
+              <SelectTrigger className="w-48 h-9"><SelectValue placeholder="Select exam" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="_none_">Select exam</SelectItem>
+                {matchedExams.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}{e.className ? ` — ${e.className}` : ""}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
 
-          {/* Passing % — editable */}
+          {/* Load button */}
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground font-medium">Passing %</Label>
-            <Input
-              type="number"
-              min={0}
-              max={100}
-              value={passingMarksInput}
-              onChange={(e) => setPassingMarksInput(e.target.value)}
-              placeholder="e.g. 33"
-              disabled={!classId}
-              className="w-28 h-9 text-sm font-semibold"
-            />
+            <Label className="text-xs opacity-0 font-medium">Load</Label>
+            <Button
+              size="sm"
+              className="h-9 gap-1.5 text-xs px-4"
+              disabled={!classId || !examId}
+              onClick={() => setLoaded(true)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Load
+            </Button>
           </div>
-
-          {/* Multiple exam matches — let teacher pick */}
-          {matchedExams.length > 1 && (
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground font-medium">Exam</Label>
-              <Select value={examId} onValueChange={setExamId}>
-                <SelectTrigger className="w-44 h-9"><SelectValue placeholder="Select exam" /></SelectTrigger>
-                <SelectContent>
-                  {matchedExams.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
 
           {saving.size > 0 && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground ml-auto self-end pb-1">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground ml-auto self-end pb-1.5">
               <Loader2 size={13} className="animate-spin" /> Saving…
             </span>
           )}
         </div>
 
-        {/* Matched exam chip */}
-        {examId && resolvedExam && matchedExams.length === 1 && (
-          <div className="flex items-center gap-2 pt-3">
-            <span className="text-xs text-muted-foreground">Exam:</span>
-            <Badge variant="secondary" className="text-xs font-medium">{resolvedExam.name}</Badge>
+        {/* Total Marks + Passing % — only shown when loaded */}
+        {loaded && examId && (
+          <div className="flex flex-wrap gap-3 items-end pt-1 border-t">
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground font-medium">Total Marks</Label>
+              <Input
+                type="number" min={1}
+                value={totalMarksInput}
+                onChange={(e) => setTotalMarksInput(e.target.value)}
+                placeholder="e.g. 100"
+                className="w-28 h-9 text-sm font-semibold"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground font-medium">Passing %</Label>
+              <Input
+                type="number" min={0} max={100}
+                value={passingMarksInput}
+                onChange={(e) => setPassingMarksInput(e.target.value)}
+                placeholder="e.g. 33"
+                className="w-28 h-9 text-sm font-semibold"
+              />
+            </div>
           </div>
         )}
 
-        {/* No exam found hint */}
+        {/* No exam hint */}
         {classId && matchedExams.length === 0 && (
-          <p className="text-xs text-amber-600 pt-2">
+          <p className="text-xs text-amber-600 pt-1">
             No exam found for the selected filters. Ask the admin to create an exam for this class.
           </p>
         )}
       </div>
 
-      {/* Inline stats strip — shows when exam + marks are loaded */}
-      {examId && maxMarks != null && (
+      {/* Inline stats strip */}
+      {loaded && examId && maxMarks != null && (
         <div className="bg-white border rounded-xl px-5 py-3 shadow-sm flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
           <span className="text-muted-foreground">
             Pass Rate:{" "}
@@ -395,7 +401,7 @@ export default function TeacherGradesPage() {
       )}
 
       {/* Stats bar */}
-      {roster && validMarks.length > 0 && maxMarks && (
+      {loaded && roster && validMarks.length > 0 && maxMarks && (
         <div className="bg-white rounded-2xl border shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
@@ -445,7 +451,11 @@ export default function TeacherGradesPage() {
         <div className="border rounded-xl py-12 text-center text-muted-foreground bg-white">
           {matchedExams.length === 0
             ? "No matching exam — adjust filters or ask admin to create one"
-            : "Select an exam above to enter grades"}
+            : "Select an exam and click Load to enter grades"}
+        </div>
+      ) : !loaded ? (
+        <div className="border rounded-xl py-12 text-center text-muted-foreground bg-white">
+          Click <strong>Load</strong> to fetch the grade roster
         </div>
       ) : rosterLoading ? (
         <Skeleton className="h-64 rounded-xl" />
