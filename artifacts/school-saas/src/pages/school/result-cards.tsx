@@ -20,8 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Printer, Trophy, Award, Users, ChevronLeft, ChevronRight,
   Settings2, BarChart3, Eye, RefreshCw, Medal, List, CreditCard,
-  TrendingUp, CheckCircle, XCircle, Calendar, MessageSquare,
-  PenLine, Palette, School, LayoutTemplate, Download,
+  TrendingUp, CheckCircle, School, LayoutTemplate, Download,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -92,18 +91,11 @@ interface CardSettings {
   schoolPhone: string;
   cardTitle: string;
   academicYear: string;
-  accentColor: string;
   // Sections
   showPhotoBox: boolean;
-  showPosition: boolean;
-  showPromotionStatus: boolean;
   showAttendance: boolean;
   showTeacherRemarks: boolean;
-  showRemarksLines: boolean;
   showSignatureLines: boolean;
-  // Remarks config
-  remarksLabel: string;
-  remarksLineCount: number;
   // Signatures
   sig1Label: string;
   sig2Label: string;
@@ -118,15 +110,9 @@ const DEFAULT_SETTINGS: CardSettings = {
   schoolPhone: "",
   cardTitle: "Result Intimation Card",
   academicYear: "",
-  accentColor: "#111827",
   showPhotoBox: true,
-  showPosition: true,
-  showPromotionStatus: true,
   showAttendance: true,
   showTeacherRemarks: true,
-  showRemarksLines: true,
-  remarksLabel: "Class Teacher Remarks",
-  remarksLineCount: 2,
   showSignatureLines: true,
   sig1Label: "Teacher's Signature",
   sig2Label: "Examination Controller Signature",
@@ -209,7 +195,7 @@ function buildPrintHtml(students: StudentResult[], data: ClassResultData, settin
   const schoolPhone = settings.schoolPhone || data.school?.phone || "";
   const logoUrl = data.school?.logoUrl || "";
   const sessionName = data.sessionName || settings.academicYear || "";
-  const termLine = [data.termName, sessionName].filter(Boolean).join(" ");
+  const termLine = [data.termName].filter(Boolean).join(" ");
   const resultDate = formatDate(new Date());
 
   const cardHtml = (s: StudentResult) => {
@@ -273,7 +259,7 @@ function buildPrintHtml(students: StudentResult[], data: ClassResultData, settin
             <td class="lbl">Father's Name</td><td class="val" colspan="3">${s.fatherName ?? "&nbsp;"}</td>
           </tr>
           ${infoRow("Class/Sec", classSec, "Roll No.", s.rollNo ?? "")}
-          ${infoRow("Session", sessionName, "Group", s.gender ?? "")}
+          ${infoRow("Session", sessionName, "Group", "")}
           ${infoRow("Adm/GR No.", s.admissionNo ?? "", "Comp No.", s.admissionNo ?? "")}
         </table>
         ${photoCell}
@@ -846,7 +832,7 @@ function ResultCardView({
   const schoolPhone = settings.schoolPhone || data.school?.phone || "";
   const logoUrl = data.school?.logoUrl || "";
   const sessionName = data.sessionName || settings.academicYear || "";
-  const termLine = [data.termName, sessionName].filter(Boolean).join(" ");
+  const termLine = [data.termName].filter(Boolean).join(" ");
   const resultDate = formatDate(new Date());
   const classSec = `${data.className}${s.sectionName ? ": " + s.sectionName : ""}`;
   const marksWords = numberToWords(s.totalObtained);
@@ -891,7 +877,7 @@ function ResultCardView({
               <td className="py-1.5 align-bottom font-bold border-b border-black" colSpan={3}>{s.fatherName || "\u00A0"}</td>
             </tr>
             <InfoRow l1="Class/Sec" v1={classSec} l2="Roll No." v2={s.rollNo ?? ""} />
-            <InfoRow l1="Session" v1={sessionName} l2="Group" v2={s.gender ?? ""} />
+            <InfoRow l1="Session" v1={sessionName} l2="Group" v2="" />
             <InfoRow l1="Adm/GR No." v1={s.admissionNo ?? ""} l2="Comp No." v2={s.admissionNo ?? ""} />
           </tbody>
         </table>
