@@ -279,12 +279,14 @@ function buildPrintHtml(students: StudentResult[], data: ClassResultData, settin
   return `<!DOCTYPE html><html><head>
   <title>${settings.cardTitle} — ${data.className}</title>
   <style>
+    @page{size:A4;margin:6mm}
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#1a1a1a;background:#f3f4f6}
-    .card{width:190mm;margin:8mm auto;background:#fff;border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+    .card{width:198mm;min-height:285mm;margin:8mm auto;background:#fff;border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
     @media print{
       body{background:#fff}
-      .card{margin:0;border:none;border-radius:0;box-shadow:none;width:100%}
+      .card{width:100%;min-height:calc(297mm - 12mm);margin:0;border:none;border-radius:0;box-shadow:none;overflow:hidden;page-break-after:always}
+      .card:last-child{page-break-after:auto}
     }
   </style>
   </head><body>${students.map(cardHtml).join("")}</body></html>`;
