@@ -906,6 +906,16 @@ router.get("/exams/class-overview", async (req, res): Promise<void> => {
 
   const studentIds = students.map(s => s.id);
 
+  // Section names for students
+  const studentSectionIds = [...new Set(students.map(s => s.sectionId).filter(Boolean))] as string[];
+  const sectionMap = new Map<string, string>();
+  if (studentSectionIds.length > 0) {
+    const secRows = await db.select({ id: sectionsTable.id, name: sectionsTable.name })
+      .from(sectionsTable)
+      .where(and(eq(sectionsTable.schoolId, schoolId), inArray(sectionsTable.id, studentSectionIds)));
+    secRows.forEach(sec => sectionMap.set(sec.id, sec.name));
+  }
+
   // Find ALL grades for these students (discovers exams entered via Marks Entry regardless of exam.classId)
   let allGrades = studentIds.length > 0
     ? await db.select().from(gradesTable)
@@ -1047,6 +1057,7 @@ router.get("/exams/class-overview", async (req, res): Promise<void> => {
       fatherName: (s as any).fatherName ?? null,
       admissionNo: s.admissionNo ?? null,
       rollNo: (s as any).classRollNo ?? null,
+      sectionName: s.sectionId ? (sectionMap.get(s.sectionId) ?? null) : null,
       totalMarks: hasAny ? totalMarks : null,
       totalMaxMarks,
       overallPercent,
