@@ -1,17 +1,17 @@
 import { useGetTeacherClasses, getGetTeacherClassesQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, BookOpen, School, ClipboardCheck, PenLine } from "lucide-react";
+import { Users, BookOpen, School, ClipboardCheck, ChevronRight, GraduationCap, Calendar } from "lucide-react";
 import { EmptyState, ModuleDisabledPage } from "@/components/portal";
 import { useModuleVisibility } from "@/contexts/module-visibility-context";
 import { Link } from "wouter";
 
-const ACCENT_COLORS = [
-  { bg: "#1e3a5f", light: "#1e3a5f1a" },
-  { bg: "#0f766e", light: "#0f766e1a" },
-  { bg: "#7c3aed", light: "#7c3aed1a" },
-  { bg: "#b45309", light: "#b453091a" },
-  { bg: "#be185d", light: "#be185d1a" },
-  { bg: "#065f46", light: "#065f461a" },
+const PALETTES = [
+  { from: "#6d28d9", to: "#7c3aed", light: "#f5f3ff", badge: "#ede9fe", text: "#5b21b6" },
+  { from: "#0891b2", to: "#06b6d4", light: "#ecfeff", badge: "#cffafe", text: "#0e7490" },
+  { from: "#059669", to: "#10b981", light: "#ecfdf5", badge: "#d1fae5", text: "#047857" },
+  { from: "#d97706", to: "#f59e0b", light: "#fffbeb", badge: "#fef3c7", text: "#b45309" },
+  { from: "#db2777", to: "#ec4899", light: "#fdf2f8", badge: "#fce7f3", text: "#be185d" },
+  { from: "#1e3a5f", to: "#1d4ed8", light: "#eff6ff", badge: "#dbeafe", text: "#1e40af" },
 ];
 
 export default function TeacherClassesPage() {
@@ -23,86 +23,85 @@ export default function TeacherClassesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">My Classes</h1>
-        <p className="text-muted-foreground text-sm mt-0.5">
-          {isLoading ? "Loading…" : `${classes?.length ?? 0} class${(classes?.length ?? 0) !== 1 ? "es" : ""} assigned`}
-        </p>
+      {/* Page header */}
+      <div className="flex items-end justify-between">
+        <div>
+          <h1 className="text-2xl font-black text-slate-800">My Classes</h1>
+          <p className="text-slate-400 text-sm mt-0.5">
+            {isLoading ? "Loading…" : `${classes?.length ?? 0} class${(classes?.length ?? 0) !== 1 ? "es" : ""} assigned to you`}
+          </p>
+        </div>
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1,2,3].map(i => <Skeleton key={i} className="h-56 rounded-2xl" />)}
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map(i => <Skeleton key={i} className="h-60 rounded-2xl" />)}
         </div>
       ) : classes && classes.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {classes.map((c, idx) => {
-            const color = ACCENT_COLORS[idx % ACCENT_COLORS.length];
+            const pal = PALETTES[idx % PALETTES.length];
+            const displayName = c.section ? `${c.name} — ${c.section}` : c.name;
+            const roles: string[] = (c as any).roles ?? [];
+            const isClassTeacher = roles.includes("class_teacher");
+
             return (
-              <div key={c.id} className="bg-white rounded-2xl border shadow-sm p-5 space-y-4">
-                {/* Header */}
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ background: color.light }}
-                  >
-                    <School size={18} style={{ color: color.bg }} />
-                  </div>
-                  <span
-                    className="text-xs font-bold px-2.5 py-0.5 rounded-full"
-                    style={{ background: color.light, color: color.bg }}
-                  >
-                    Grade {c.gradeLevel ?? "—"}
-                  </span>
-                </div>
+              <div key={c.id}
+                className="group relative bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-100 hover:shadow-md hover:border-slate-200 transition-all duration-200">
 
-                {/* Name */}
-                <div>
-                  <p className="font-bold text-base text-foreground leading-tight">{c.name}</p>
-                  {c.section && (
-                    <p className="text-xs text-muted-foreground mt-0.5">Section {c.section}</p>
-                  )}
-                  {c.classTeacherName && (
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Class Teacher: <span className="font-medium text-foreground">{c.classTeacherName}</span>
-                    </p>
-                  )}
-                </div>
+                {/* Gradient top strip */}
+                <div className="h-2 w-full" style={{ background: `linear-gradient(90deg, ${pal.from}, ${pal.to})` }} />
 
-                {/* Stats */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg bg-gray-50 p-3 text-center">
-                    <p className="text-xl font-bold text-foreground">{c.studentCount}</p>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wide mt-0.5 flex items-center justify-center gap-1">
-                      <Users size={10} /> Students
-                    </p>
+                <div className="p-5 space-y-4">
+                  {/* Icon + role badge row */}
+                  <div className="flex items-center justify-between">
+                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-sm"
+                      style={{ background: `linear-gradient(135deg, ${pal.from}, ${pal.to})` }}>
+                      <School size={20} className="text-white" />
+                    </div>
+                    {isClassTeacher && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                        style={{ background: pal.badge, color: pal.text }}>
+                        Class Teacher
+                      </span>
+                    )}
                   </div>
-                  <div className="rounded-lg bg-gray-50 p-3 text-center">
-                    <p className="text-xl font-bold text-foreground truncate text-sm">{c.academicYear ?? "—"}</p>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wide mt-0.5 flex items-center justify-center gap-1">
-                      <BookOpen size={10} /> Year
-                    </p>
-                  </div>
-                </div>
 
-                {/* Quick actions */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                  {/* Class name + teacher */}
+                  <div>
+                    <p className="font-black text-lg text-slate-800 leading-tight">{displayName}</p>
+                    {c.classTeacherName && (
+                      <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+                        <GraduationCap size={11} />
+                        <span className="font-medium text-slate-600">{c.classTeacherName}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Stats */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-xl p-3 text-center" style={{ background: pal.light }}>
+                      <p className="text-2xl font-black" style={{ color: pal.from }}>{c.studentCount ?? 0}</p>
+                      <p className="text-[10px] font-bold uppercase tracking-wider mt-0.5 flex items-center justify-center gap-1" style={{ color: pal.text }}>
+                        <Users size={9} /> Students
+                      </p>
+                    </div>
+                    <div className="rounded-xl p-3 text-center bg-slate-50">
+                      <p className="text-sm font-black text-slate-700 truncate leading-tight pt-1">{c.academicYear ?? "—"}</p>
+                      <p className="text-[10px] font-bold uppercase tracking-wider mt-0.5 flex items-center justify-center gap-1 text-slate-400">
+                        <Calendar size={9} /> Year
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Attendance button only */}
                   <Link href={`/teacher/attendance?classId=${c.id}`}>
-                    <button
-                      type="button"
-                      className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold py-2 px-2 rounded-lg border transition-colors"
-                      style={{ color: "#0f766e", borderColor: "#0f766e40", background: "#0f766e0d" }}
-                    >
-                      <ClipboardCheck size={13} /> Mark Attendance
-                    </button>
-                  </Link>
-                  <Link href={`/teacher/grades?classId=${c.id}`}>
-                    <button
-                      type="button"
-                      className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold py-2 px-2 rounded-lg border transition-colors"
-                      style={{ color: "#7c3aed", borderColor: "#7c3aed40", background: "#7c3aed0d" }}
-                    >
-                      <PenLine size={13} /> Enter Grades
+                    <button type="button"
+                      className="w-full flex items-center justify-center gap-2 text-sm font-bold py-2.5 px-4 rounded-xl text-white transition-all hover:opacity-90 active:scale-[.98]"
+                      style={{ background: `linear-gradient(135deg, ${pal.from}, ${pal.to})` }}>
+                      <ClipboardCheck size={14} />
+                      Mark Attendance
+                      <ChevronRight size={13} className="ml-auto" />
                     </button>
                   </Link>
                 </div>
