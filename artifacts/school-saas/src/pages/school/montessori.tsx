@@ -369,9 +369,27 @@ function AssessmentDialog({ student, examId, domains, currentEntries, currentMet
   const [remarks, setRemarks] = useState(currentMeta?.teacherRemarks ?? "");
   const [attendance, setAttendance] = useState(currentMeta?.attendancePct != null ? String(currentMeta.attendancePct) : "");
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
   const setRating = (domainId: string, rating: string) => setRatings(r => ({ ...r, [domainId]: rating }));
   const clearRating = (domainId: string) => setRatings(r => { const n = { ...r }; delete n[domainId]; return n; });
+
+  const generateRemarks = async () => {
+    setGenerating(true);
+    try {
+      const result = await apiPost("/api/montessori/ai-remarks", {
+        studentName: `${student.firstName} ${student.lastName}`,
+        domains: domains.map(d => ({ name: d.name, rating: ratings[d.id] ?? null })),
+        habits: DEFAULT_HABITS.map(h => ({ name: h, rating: habits[h] ?? null })),
+        attendancePct: attendance ? Number(attendance) : null,
+      });
+      if (result.remark) setRemarks(result.remark);
+      toast({ title: "AI remarks generated" });
+    } catch (e: any) {
+      toast({ title: "Generation failed", description: e.message, variant: "destructive" });
+    }
+    setGenerating(false);
+  };
 
   const save = async () => {
     setSaving(true);
@@ -457,14 +475,38 @@ function AssessmentDialog({ student, examId, domains, currentEntries, currentMet
           </div>
 
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Teacher Remarks</p>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Teacher Remarks</p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs gap-1.5 border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800"
+                onClick={generateRemarks}
+                disabled={generating}
+              >
+                <Sparkles className="h-3 w-3" />
+                {generating ? "Generating…" : "Generate with AI"}
+              </Button>
+            </div>
+            {generating && (
+              <div className="flex items-center gap-2 text-xs text-purple-600 bg-purple-50 border border-purple-200 rounded-lg px-3 py-2 mb-2">
+                <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+                AI is reading the assessment data and writing personalised remarks…
+              </div>
+            )}
             <Textarea
-              rows={3}
+              rows={4}
               className="text-sm resize-none"
               value={remarks}
               onChange={e => setRemarks(e.target.value)}
-              placeholder="Write teacher's observations and remarks about the student…"
+              placeholder="Write teacher's observations and remarks about the student, or click 'Generate with AI' to auto-generate based on the ratings above…"
             />
+            {remarks && (
+              <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                Remarks ready — you can edit before saving
+              </p>
+            )}
           </div>
         </div>
 

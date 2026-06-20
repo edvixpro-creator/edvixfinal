@@ -1468,6 +1468,79 @@ router.post("/montessori/meta", async (req, res): Promise<void> => {
   res.json({ ok: true });
 });
 
+// POST /montessori/ai-remarks
+router.post("/montessori/ai-remarks", async (req, res): Promise<void> => {
+  const { studentName, domains, habits, attendancePct } = req.body as {
+    studentName: string;
+    domains: { name: string; rating: string | null }[];
+    habits: { name: string; rating: string | null }[];
+    attendancePct?: number | null;
+  };
+
+  const LABEL: Record<string, string> = {
+    "A+": "Outstanding", "A": "Excellent", "B+": "Very Good",
+    "B": "Good", "C": "Developing", "D": "Needs Support",
+  };
+
+  const domainLines = domains.map(d => `  - ${d.name}: ${d.rating ? `${d.rating} (${LABEL[d.rating] ?? d.rating})` : "Not assessed"}`).join("\n");
+  const habitLines  = habits.map(h => `  - ${h.name}: ${h.rating ? `${h.rating} (${LABEL[h.rating] ?? h.rating})` : "Not assessed"}`).join("\n");
+  const attLine     = attendancePct != null ? `\nAttendance: ${attendancePct}%` : "";
+
+  const prompt = `You are an experienced Montessori teacher writing a warm, constructive, and personalised report card remark for a young student.
+
+Student: ${studentName}${attLine}
+
+Assessment Domain Ratings:
+${domainLines}
+
+Learning Habit Ratings:
+${habitLines}
+
+Write 2-3 sentences of teacher remarks that:
+- Address the student by first name (use just the first name if the full name is given)
+- Highlight genuine strengths from the domain and habit ratings
+- Offer one gentle, encouraging area of growth
+- Use warm, age-appropriate, parent-friendly language
+- Do NOT mention specific rating codes like A+/B/C — describe qualities instead
+
+Respond with valid JSON: {"remark": "..."}`;
+
+  const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  const apiKey  = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+
+  if (!baseUrl || !apiKey) {
+    // Fallback: rule-based remark
+    const topDomains   = domains.filter(d => d.rating === "A+" || d.rating === "A").map(d => d.name);
+    const weakDomains  = domains.filter(d => d.rating === "C"  || d.rating === "D").map(d => d.name);
+    const firstName    = studentName.split(" ")[0];
+    let remark = `${firstName} has shown great effort during this assessment period.`;
+    if (topDomains.length) remark += ` Particularly impressive progress was observed in ${topDomains.slice(0, 2).join(" and ")}.`;
+    if (weakDomains.length) remark += ` With continued encouragement and practice, ${firstName} can further develop in ${weakDomains[0]}.`;
+    else remark += ` Keep up the wonderful work!`;
+    res.json({ remark });
+    return;
+  }
+
+  try {
+    const aiRes = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 300,
+        response_format: { type: "json_object" },
+      }),
+    });
+    const aiData = await aiRes.json() as any;
+    const content = aiData.choices?.[0]?.message?.content ?? '{"remark":""}';
+    const result = JSON.parse(content) as { remark: string };
+    res.json({ remark: result.remark ?? "" });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── END MONTESSORI ────────────────────────────────────────────────────────────
 
 // DELETE /exams/:examId
