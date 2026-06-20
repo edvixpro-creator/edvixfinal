@@ -18,7 +18,8 @@ router.use(adminRouter);
 router.use(affiliatesRouter);
 router.use(portalsRouter);    // teacher/student/parent portal routes
 router.use(curriculumRouter); // per-route role checks (allows teacher)
-router.use(ptmRouter);        // allows school_admin + teacher
+router.use(ptmRouter);         // allows school_admin + teacher
+router.use(performanceRouter); // per-route requireRole checks (allows teacher)
 router.use(academicsRouter);  // GET allows teacher; POST attendance/grades allows teacher
 router.use(schoolRouter);     // requireRole("school_admin") wall — MUST be after above
 router.use(peopleRouter);
