@@ -208,7 +208,7 @@ async function teacherClasses(ctx: AppCtx) {
   const allSectionsRows = allClassIds.length
     ? await db.select({ classId: sectionsTable.classId, name: sectionsTable.name, displayOrder: sectionsTable.displayOrder })
         .from(sectionsTable)
-        .where(and(eq(sectionsTable.schoolId, ctx.schoolId!), inArray(sectionsTable.classId, allClassIds)))
+        .where(inArray(sectionsTable.classId, allClassIds))
         .orderBy(sectionsTable.displayOrder)
     : [];
   const classSectionsMap = new Map<string, string[]>();

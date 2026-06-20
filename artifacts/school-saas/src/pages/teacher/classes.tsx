@@ -112,9 +112,9 @@ export default function TeacherClassesPage() {
                       </p>
                     </div>
                     <div className="rounded-xl p-3 text-center bg-slate-50">
-                      <p className="text-sm font-black text-slate-700 truncate leading-tight pt-1">{c.academicYear ?? "—"}</p>
+                      <p className="text-2xl font-black text-slate-700">{classSections.length || "—"}</p>
                       <p className="text-[10px] font-bold uppercase tracking-wider mt-0.5 flex items-center justify-center gap-1 text-slate-400">
-                        <Calendar size={9} /> Year
+                        <GraduationCap size={9} /> Sections
                       </p>
                     </div>
                   </div>
