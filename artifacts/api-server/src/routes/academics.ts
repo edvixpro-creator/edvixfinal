@@ -1426,15 +1426,20 @@ router.post("/montessori/seed-domains", async (req, res): Promise<void> => {
   res.json({ ok: true, count: defaults.length });
 });
 
-// GET /montessori/entries?examId=&classId=
+// GET /montessori/entries?examId=&classId=&sectionId=
 router.get("/montessori/entries", async (req, res): Promise<void> => {
   const ctx = getCtx(req);
-  const { examId, classId } = req.query as { examId?: string; classId?: string };
+  const { examId, classId, sectionId } = req.query as { examId?: string; classId?: string; sectionId?: string };
   if (!examId || !classId) { res.status(400).json({ error: "examId and classId required" }); return; }
+  const baseWhere = and(
+    eq(studentsTable.schoolId, ctx.schoolId!),
+    eq(studentsTable.classId, classId),
+    ...(sectionId ? [eq(studentsTable.sectionId, sectionId)] : []),
+  );
   const students = await db.select({
     id: studentsTable.id, firstName: studentsTable.firstName, lastName: studentsTable.lastName,
     admissionNo: studentsTable.admissionNo, classRollNo: studentsTable.classRollNo, sectionId: studentsTable.sectionId,
-  }).from(studentsTable).where(and(eq(studentsTable.schoolId, ctx.schoolId!), eq(studentsTable.classId, classId)))
+  }).from(studentsTable).where(baseWhere)
     .orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName);
 
   const allEntries = (await db.execute(sql`SELECT student_id AS "studentId", domain_id AS "domainId", rating FROM montessori_entries WHERE school_id = ${ctx.schoolId!}::uuid AND exam_id = ${examId}::uuid`)).rows;

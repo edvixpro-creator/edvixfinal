@@ -231,6 +231,7 @@ function AssessmentTab() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [classId, setClassId] = useState("");
+  const [sectionId, setSectionId] = useState("");
   const [examId, setExamId] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -238,12 +239,23 @@ function AssessmentTab() {
   const { data: classes = [] } = useListClasses({ query: {} });
   const { data: allExams = [] } = useListExams({}, { query: {} });
   const { data: domains = [] } = useQuery<Domain[]>({ queryKey: ["montessori-domains"], queryFn: () => apiGet("/api/montessori/domains") });
+  const { data: sections = [] } = useQuery<any[]>({
+    queryKey: ["sections", classId],
+    queryFn: () => apiGet(`/api/sections?classId=${classId}`),
+    enabled: !!classId,
+  });
 
   const classExams = useMemo(() => (allExams as any[]).filter(e => !e.classId || e.classId === classId), [allExams, classId]);
 
+  const entryUrl = useMemo(() => {
+    const p = new URLSearchParams({ examId, classId });
+    if (sectionId) p.set("sectionId", sectionId);
+    return `/api/montessori/entries?${p}`;
+  }, [examId, classId, sectionId]);
+
   const { data: entryData, isLoading: entryLoading, refetch } = useQuery<{ students: Student[]; entries: EntryRow[]; metas: MetaRow[] }>({
-    queryKey: ["montessori-entries", examId, classId],
-    queryFn: () => apiGet(`/api/montessori/entries?examId=${examId}&classId=${classId}`),
+    queryKey: ["montessori-entries", examId, classId, sectionId],
+    queryFn: () => apiGet(entryUrl),
     enabled: loaded && !!examId && !!classId,
   });
 
@@ -262,18 +274,28 @@ function AssessmentTab() {
           <div className="flex flex-wrap gap-3 items-end">
             <div>
               <label className="text-xs font-medium block mb-1">Class</label>
-              <Select value={classId || "_"} onValueChange={v => { setClassId(v === "_" ? "" : v); setExamId(""); setLoaded(false); }}>
-                <SelectTrigger className="h-8 text-sm w-44"><SelectValue placeholder="Select class" /></SelectTrigger>
+              <Select value={classId || "_"} onValueChange={v => { setClassId(v === "_" ? "" : v); setSectionId(""); setExamId(""); setLoaded(false); }}>
+                <SelectTrigger className="h-8 text-sm w-40"><SelectValue placeholder="Select class" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="_">All Classes</SelectItem>
+                  <SelectItem value="_">Select class</SelectItem>
                   {(classes as any[]).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
+              <label className="text-xs font-medium block mb-1">Section</label>
+              <Select value={sectionId || "_"} onValueChange={v => { setSectionId(v === "_" ? "" : v); setLoaded(false); }} disabled={!classId}>
+                <SelectTrigger className="h-8 text-sm w-36"><SelectValue placeholder="All sections" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_">All sections</SelectItem>
+                  {sections.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
               <label className="text-xs font-medium block mb-1">Exam / Term</label>
-              <Select value={examId || "_"} onValueChange={v => { setExamId(v === "_" ? "" : v); setLoaded(false); }}>
-                <SelectTrigger className="h-8 text-sm w-52"><SelectValue placeholder="Select exam" /></SelectTrigger>
+              <Select value={examId || "_"} onValueChange={v => { setExamId(v === "_" ? "" : v); setLoaded(false); }} disabled={!classId}>
+                <SelectTrigger className="h-8 text-sm w-48"><SelectValue placeholder="Select exam" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="_">Select exam</SelectItem>
                   {classExams.map((e: any) => <SelectItem key={e.id} value={e.id}>{e.name}{e.className ? ` — ${e.className}` : ""}</SelectItem>)}
@@ -523,6 +545,7 @@ function AssessmentDialog({ student, examId, domains, currentEntries, currentMet
 
 function ReportTab() {
   const [classId, setClassId] = useState("");
+  const [sectionId, setSectionId] = useState("");
   const [examId, setExamId] = useState("");
   const [studentId, setStudentId] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -531,12 +554,23 @@ function ReportTab() {
   const { data: classes = [] } = useListClasses({ query: {} });
   const { data: allExams = [] } = useListExams({}, { query: {} });
   const { data: domains = [] } = useQuery<Domain[]>({ queryKey: ["montessori-domains"], queryFn: () => apiGet("/api/montessori/domains") });
+  const { data: sections = [] } = useQuery<any[]>({
+    queryKey: ["sections", classId],
+    queryFn: () => apiGet(`/api/sections?classId=${classId}`),
+    enabled: !!classId,
+  });
 
   const classExams = useMemo(() => (allExams as any[]).filter(e => !e.classId || e.classId === classId), [allExams, classId]);
 
+  const entryUrl = useMemo(() => {
+    const p = new URLSearchParams({ examId, classId });
+    if (sectionId) p.set("sectionId", sectionId);
+    return `/api/montessori/entries?${p}`;
+  }, [examId, classId, sectionId]);
+
   const { data: entryData, isLoading } = useQuery<{ students: Student[]; entries: EntryRow[]; metas: MetaRow[] }>({
-    queryKey: ["montessori-entries", examId, classId],
-    queryFn: () => apiGet(`/api/montessori/entries?examId=${examId}&classId=${classId}`),
+    queryKey: ["montessori-entries", examId, classId, sectionId],
+    queryFn: () => apiGet(entryUrl),
     enabled: loaded && !!examId && !!classId,
   });
 
@@ -676,18 +710,28 @@ function ReportTab() {
           <div className="flex flex-wrap gap-3 items-end">
             <div>
               <label className="text-xs font-medium block mb-1">Class</label>
-              <Select value={classId || "_"} onValueChange={v => { setClassId(v === "_" ? "" : v); setExamId(""); setStudentId(""); setLoaded(false); }}>
-                <SelectTrigger className="h-8 text-sm w-44"><SelectValue placeholder="Select class" /></SelectTrigger>
+              <Select value={classId || "_"} onValueChange={v => { setClassId(v === "_" ? "" : v); setSectionId(""); setExamId(""); setStudentId(""); setLoaded(false); }}>
+                <SelectTrigger className="h-8 text-sm w-40"><SelectValue placeholder="Select class" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="_">All Classes</SelectItem>
+                  <SelectItem value="_">Select class</SelectItem>
                   {(classes as any[]).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
+              <label className="text-xs font-medium block mb-1">Section</label>
+              <Select value={sectionId || "_"} onValueChange={v => { setSectionId(v === "_" ? "" : v); setStudentId(""); setLoaded(false); }} disabled={!classId}>
+                <SelectTrigger className="h-8 text-sm w-36"><SelectValue placeholder="All sections" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_">All sections</SelectItem>
+                  {sections.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
               <label className="text-xs font-medium block mb-1">Exam / Term</label>
-              <Select value={examId || "_"} onValueChange={v => { setExamId(v === "_" ? "" : v); setStudentId(""); setLoaded(false); }}>
-                <SelectTrigger className="h-8 text-sm w-52"><SelectValue placeholder="Select exam" /></SelectTrigger>
+              <Select value={examId || "_"} onValueChange={v => { setExamId(v === "_" ? "" : v); setStudentId(""); setLoaded(false); }} disabled={!classId}>
+                <SelectTrigger className="h-8 text-sm w-48"><SelectValue placeholder="Select exam" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="_">Select exam</SelectItem>
                   {classExams.map((e: any) => <SelectItem key={e.id} value={e.id}>{e.name}{e.className ? ` — ${e.className}` : ""}</SelectItem>)}
