@@ -1002,6 +1002,15 @@ router.get("/exams/class-overview", async (req, res): Promise<void> => {
       });
     }
   }
+  // Suppress the legacy combined (null-subject) column for any exam that
+  // already has per-subject columns — keeps the "1st Term" ghost row out.
+  const examsWithSubjectCols = new Set(
+    [...columnMap.values()].filter(c => c.subjectId).map(c => c.examId)
+  );
+  for (const [key, col] of columnMap) {
+    if (!col.subjectId && examsWithSubjectCols.has(col.examId)) columnMap.delete(key);
+  }
+
   const columns = [...columnMap.values()];
 
   // Grade lookup: colKey → studentId → grade row
