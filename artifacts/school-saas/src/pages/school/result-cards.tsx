@@ -40,6 +40,7 @@ interface SubjectResult {
   max: number;
   percentage: number | null;
   grade: string | null;
+  status?: string | null;
   isAbsent: boolean;
 }
 
@@ -47,14 +48,27 @@ interface StudentResult {
   studentId: string;
   studentName: string;
   rollNo: string | null;
+  fatherName?: string | null;
+  admissionNo?: string | null;
+  photoUrl?: string | null;
+  gender?: string | null;
+  sectionName?: string | null;
   subjects: SubjectResult[];
   totalObtained: number;
   totalMax: number;
   percentage: number | null;
   grade: string | null;
+  result?: string | null;
   rank: number;
   attendance: AttendanceStats;
   teacherRemarks: string | null;
+}
+
+interface SchoolHeader {
+  name: string | null;
+  address: string | null;
+  phone: string | null;
+  logoUrl: string | null;
 }
 
 interface ClassResultData {
@@ -62,6 +76,8 @@ interface ClassResultData {
   className: string;
   termId: string | null;
   termName: string | null;
+  sessionName?: string | null;
+  school?: SchoolHeader | null;
   totalStudents: number;
   totalDays: number;
   students: StudentResult[];
@@ -100,10 +116,10 @@ const DEFAULT_SETTINGS: CardSettings = {
   schoolName: "",
   schoolAddress: "",
   schoolPhone: "",
-  cardTitle: "Result Card",
+  cardTitle: "Result Intimation Card",
   academicYear: "",
-  accentColor: "#1e40af",
-  showPhotoBox: false,
+  accentColor: "#111827",
+  showPhotoBox: true,
   showPosition: true,
   showPromotionStatus: true,
   showAttendance: true,
@@ -112,9 +128,9 @@ const DEFAULT_SETTINGS: CardSettings = {
   remarksLabel: "Class Teacher Remarks",
   remarksLineCount: 2,
   showSignatureLines: true,
-  sig1Label: "Class Teacher",
-  sig2Label: "Principal",
-  sig3Label: "Parent / Guardian",
+  sig1Label: "Teacher's Signature",
+  sig2Label: "Examination Controller Signature",
+  sig3Label: "Principal's Signature",
   footerText: "",
 };
 
@@ -142,150 +158,245 @@ function getAllSubjectNames(students: StudentResult[]): string[] {
   return Array.from(s).sort();
 }
 
+// Convert a number (incl. one decimal e.g. 291.5) to uppercase words for "marks in words"
+function numberToWords(num: number): string {
+  if (num == null || isNaN(num)) return "";
+  const ones = ["ZERO","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN",
+    "ELEVEN","TWELVE","THIRTEEN","FOURTEEN","FIFTEEN","SIXTEEN","SEVENTEEN","EIGHTEEN","NINETEEN"];
+  const tens = ["","","TWENTY","THIRTY","FORTY","FIFTY","SIXTY","SEVENTY","EIGHTY","NINETY"];
+
+  function below1000(n: number): string {
+    let str = "";
+    if (n >= 100) { str += ones[Math.floor(n / 100)] + " HUNDRED"; n %= 100; if (n) str += " "; }
+    if (n >= 20) { str += tens[Math.floor(n / 10)]; n %= 10; if (n) str += "-" + ones[n]; }
+    else if (n > 0) { str += ones[n]; }
+    return str;
+  }
+
+  function intToWords(n: number): string {
+    if (n === 0) return "ZERO";
+    let str = "";
+    const crore = Math.floor(n / 10000000); n %= 10000000;
+    const lakh = Math.floor(n / 100000); n %= 100000;
+    const thousand = Math.floor(n / 1000); n %= 1000;
+    if (crore) str += below1000(crore) + " CRORE ";
+    if (lakh) str += below1000(lakh) + " LAKH ";
+    if (thousand) str += below1000(thousand) + " THOUSAND ";
+    if (n) str += below1000(n);
+    return str.trim();
+  }
+
+  const whole = Math.floor(num);
+  const decimal = Math.round((num - whole) * 10);
+  let words = intToWords(whole);
+  if (decimal > 0) words += " POINT " + ones[decimal];
+  return words;
+}
+
+function formatDate(d: Date): string {
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = d.toLocaleString("en-US", { month: "short" });
+  return `${day}-${month}-${d.getFullYear()}`;
+}
+
 // ── Print HTML ────────────────────────────────────────────────────────────────
 
 function buildPrintHtml(students: StudentResult[], data: ClassResultData, settings: CardSettings) {
   const allSubjects = getAllSubjectNames(students);
-  const ac = settings.accentColor;
+
+  const schoolName = settings.schoolName || data.school?.name || "School Name";
+  const schoolAddress = settings.schoolAddress || data.school?.address || "";
+  const schoolPhone = settings.schoolPhone || data.school?.phone || "";
+  const logoUrl = data.school?.logoUrl || "";
+  const sessionName = data.sessionName || settings.academicYear || "";
+  const termLine = [data.termName, sessionName].filter(Boolean).join(" ");
+  const resultDate = formatDate(new Date());
 
   const cardHtml = (s: StudentResult) => {
-    const subjectRows = allSubjects.map(name => {
+    const subjectRows = allSubjects.map((name, idx) => {
       const sub = s.subjects.find(x => x.subjectName === name);
-      if (!sub) return `<tr><td>${name}</td><td style="text-align:center">—</td><td style="text-align:center">—</td><td style="text-align:center">—</td><td style="text-align:center">—</td></tr>`;
+      if (!sub) {
+        return `<tr>
+          <td class="c">${idx + 1}</td><td>${name}</td>
+          <td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td>
+        </tr>`;
+      }
+      const status = sub.isAbsent ? "ABSENT" : (sub.status ?? ((sub.percentage ?? 0) >= 40 ? "PASS" : "FAIL"));
       return `<tr>
+        <td class="c">${idx + 1}</td>
         <td>${name}</td>
-        <td style="text-align:center">${sub.max}</td>
-        <td style="text-align:center">${sub.isAbsent ? "<em style='color:#ef4444'>Absent</em>" : sub.obtained}</td>
-        <td style="text-align:center">${sub.percentage != null ? sub.percentage + "%" : "—"}</td>
-        <td style="text-align:center;font-weight:700">${sub.grade ?? "—"}</td>
+        <td class="c">${sub.max}</td>
+        <td class="c">${sub.isAbsent ? "—" : sub.obtained}</td>
+        <td class="c">${sub.percentage != null ? sub.percentage + "%" : "—"}</td>
+        <td class="c">${status}</td>
+        <td class="c b">${sub.grade ?? "—"}</td>
       </tr>`;
     }).join("");
 
-    const isPassing = (s.percentage ?? 0) >= 40;
-    const passColor = isPassing ? "#16a34a" : "#dc2626";
-    const attBg = s.attendance.percentage != null && s.attendance.percentage >= 75 ? "#f0fdf4" : "#fef2f2";
-    const attColor = s.attendance.percentage != null && s.attendance.percentage >= 75 ? "#16a34a" : "#dc2626";
+    const result = s.result ?? ((s.percentage ?? 0) >= 40 ? "PASS" : "FAIL");
+    const marksWords = numberToWords(s.totalObtained);
+    const att = s.attendance;
+    const classSec = `${data.className}${s.sectionName ? ": " + s.sectionName : ""}`;
 
-    const remarksLines = Array.from({ length: settings.remarksLineCount }, () =>
-      `<div style="border-bottom:1px solid #ccc;height:18px;margin-bottom:5px"></div>`
-    ).join("");
+    const infoRow = (l1: string, v1: string, l2: string, v2: string) => `
+      <tr>
+        <td class="lbl">${l1}</td><td class="val">${v1 || "&nbsp;"}</td>
+        <td class="lbl">${l2}</td><td class="val">${v2 || "&nbsp;"}</td>
+      </tr>`;
+
+    const photoCell = settings.showPhotoBox
+      ? `<div class="photo">${s.photoUrl ? `<img src="${s.photoUrl}" alt="photo"/>` : ""}</div>`
+      : "";
 
     return `
-    <div class="card" style="page-break-after:always">
+    <div class="card">
       <!-- Header -->
-      <div style="background:${ac};padding:16px 20px;color:#fff;display:flex;align-items:center;gap:14px">
-        ${settings.showPhotoBox ? `<div style="width:56px;height:56px;border:2px solid rgba(255,255,255,0.5);border-radius:4px;background:rgba(255,255,255,0.15);flex-shrink:0"></div>` : ""}
-        <div style="flex:1;text-align:center">
-          <div style="font-size:18px;font-weight:700;letter-spacing:0.5px">${settings.schoolName || "School Name"}</div>
-          ${settings.schoolAddress ? `<div style="font-size:10px;opacity:0.85;margin-top:2px">${settings.schoolAddress}${settings.schoolPhone ? " · " + settings.schoolPhone : ""}</div>` : ""}
-          <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1.5px;margin-top:4px;opacity:0.95">${settings.cardTitle}</div>
-          ${settings.academicYear ? `<div style="font-size:10px;opacity:0.8;margin-top:1px">Academic Year: ${settings.academicYear}</div>` : ""}
+      <div class="hdr">
+        ${logoUrl ? `<img class="logo" src="${logoUrl}" alt="logo"/>` : ""}
+        <div class="hdr-text">
+          <div class="sname">${schoolName}</div>
+          ${schoolAddress ? `<div class="saddr">${schoolAddress}</div>` : ""}
+          ${schoolPhone ? `<div class="saddr">Ph: ${schoolPhone}</div>` : ""}
         </div>
       </div>
 
-      <!-- Student info -->
-      <div style="padding:10px 20px;background:#f8faff;border-bottom:2px solid ${ac}30">
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
-          <div><div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Student Name</div><div style="font-size:12px;font-weight:700">${s.studentName}</div></div>
-          <div><div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Class</div><div style="font-size:12px;font-weight:700">${data.className}</div></div>
-          <div><div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Roll No.</div><div style="font-size:12px;font-weight:700">${s.rollNo ?? "—"}</div></div>
-          ${data.termName ? `<div><div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Term</div><div style="font-size:12px;font-weight:700">${data.termName}</div></div>` : ""}
-        </div>
+      <div class="title">${settings.cardTitle.toUpperCase()}</div>
+      ${termLine ? `<div class="subtitle">${termLine}</div>` : ""}
+
+      <!-- Student info box -->
+      <div class="info-box">
+        <table class="info-tbl">
+          <tr>
+            <td class="lbl">Student's Name</td><td class="val" colspan="3">${s.studentName}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Father's Name</td><td class="val" colspan="3">${s.fatherName ?? "&nbsp;"}</td>
+          </tr>
+          ${infoRow("Class/Sec", classSec, "Roll No.", s.rollNo ?? "")}
+          ${infoRow("Session", sessionName, "Group", s.gender ?? "")}
+          ${infoRow("Adm/GR No.", s.admissionNo ?? "", "Comp No.", s.admissionNo ?? "")}
+        </table>
+        ${photoCell}
       </div>
 
       <!-- Marks table -->
-      <table style="width:100%;border-collapse:collapse;font-size:11px">
-        <thead><tr style="background:${ac}18">
-          <th style="text-align:left;border:1px solid #e5e7eb;padding:7px 10px;font-size:10px;text-transform:uppercase">Subject</th>
-          <th style="text-align:center;border:1px solid #e5e7eb;padding:7px 10px;font-size:10px;text-transform:uppercase">Max</th>
-          <th style="text-align:center;border:1px solid #e5e7eb;padding:7px 10px;font-size:10px;text-transform:uppercase">Obtained</th>
-          <th style="text-align:center;border:1px solid #e5e7eb;padding:7px 10px;font-size:10px;text-transform:uppercase">%</th>
-          <th style="text-align:center;border:1px solid #e5e7eb;padding:7px 10px;font-size:10px;text-transform:uppercase">Grade</th>
+      <table class="marks">
+        <thead><tr>
+          <th class="c" style="width:6%">Sr.</th>
+          <th style="width:34%">Subject</th>
+          <th class="c" style="width:11%">Total</th>
+          <th class="c" style="width:13%">Obtained</th>
+          <th class="c" style="width:14%">Percentage</th>
+          <th class="c" style="width:12%">Status</th>
+          <th class="c" style="width:10%">Grade</th>
         </tr></thead>
         <tbody>${subjectRows}</tbody>
-        <tfoot><tr style="background:#f0f4f8;font-weight:700">
-          <td style="border:1px solid #e5e7eb;padding:7px 10px">TOTAL</td>
-          <td style="border:1px solid #e5e7eb;padding:7px 10px;text-align:center">${s.totalMax}</td>
-          <td style="border:1px solid #e5e7eb;padding:7px 10px;text-align:center">${s.totalObtained}</td>
-          <td style="border:1px solid #e5e7eb;padding:7px 10px;text-align:center">${s.percentage != null ? s.percentage + "%" : "—"}</td>
-          <td style="border:1px solid #e5e7eb;padding:7px 10px;text-align:center">${s.grade ?? "—"}</td>
-        </tr></tfoot>
+        <tr class="total">
+          <td class="c"></td>
+          <td class="b">Total</td>
+          <td class="c b">${s.totalMax}</td>
+          <td class="c b">${s.totalObtained}</td>
+          <td class="c b">${s.percentage != null ? s.percentage + "%" : "—"}</td>
+          <td class="c b">${result}</td>
+          <td class="c b">${s.grade ?? "—"}</td>
+        </tr>
       </table>
 
-      <!-- Summary bar -->
-      <div style="display:grid;grid-template-columns:repeat(${2 + (settings.showPosition ? 1 : 0) + (settings.showPromotionStatus ? 1 : 0)},1fr);border-top:2px solid ${ac}30">
-        <div style="text-align:center;padding:10px 8px;border-right:1px solid #e5e7eb">
-          <div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Grade</div>
-          <div style="font-size:20px;font-weight:800;color:${ac}">${s.grade ?? "—"}</div>
-        </div>
-        <div style="text-align:center;padding:10px 8px;border-right:1px solid #e5e7eb">
-          <div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Percentage</div>
-          <div style="font-size:20px;font-weight:800">${s.percentage != null ? s.percentage + "%" : "—"}</div>
-        </div>
-        ${settings.showPosition ? `<div style="text-align:center;padding:10px 8px;border-right:1px solid #e5e7eb">
-          <div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Class Rank</div>
-          <div style="font-size:20px;font-weight:800">${s.rank}<span style="font-size:10px;color:#9ca3af">/${data.totalStudents}</span></div>
-        </div>` : ""}
-        ${settings.showPromotionStatus ? `<div style="text-align:center;padding:10px 8px">
-          <div style="font-size:8px;color:#6b7280;text-transform:uppercase;font-weight:600">Status</div>
-          <div style="font-size:14px;font-weight:800;color:${passColor};margin-top:3px">${isPassing ? "✓ PASS" : "✗ FAIL"}</div>
-        </div>` : ""}
+      <!-- Marks in words -->
+      <div class="words">
+        <span class="words-lbl">(Marks in words)</span>
+        <span class="words-val">The candidate is <b>${result}</b> and obtained marks (${marksWords})</span>
       </div>
 
-      <!-- Attendance section -->
+      <!-- Grade / Remarks / Result Date + Teacher remarks -->
+      <table class="remarks-box">
+        <tr>
+          <td class="grade-cell"><b>Grade :</b>${s.grade ?? "—"}</td>
+          <td class="rem-cell">
+            <b>Remarks :</b>${s.teacherRemarks ?? "Keep up the good work and aim for even greater success."}
+          </td>
+          <td class="date-cell"><b>Result Date :</b>${resultDate}</td>
+        </tr>
+        ${settings.showTeacherRemarks ? `<tr>
+          <td class="lbl" style="white-space:nowrap"><b>Teacher's Remarks:</b></td>
+          <td colspan="2" class="tr-text">${s.teacherRemarks ?? "&nbsp;"}</td>
+        </tr>` : ""}
+      </table>
+
+      <!-- Attendance summary -->
       ${settings.showAttendance ? `
-      <div style="padding:10px 20px;border-top:1px solid #e5e7eb;background:${attBg}">
-        <div style="font-size:9px;color:#6b7280;text-transform:uppercase;font-weight:600;margin-bottom:6px">Attendance</div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:11px">
-          <div style="text-align:center"><div style="font-weight:700;font-size:14px">${s.attendance.totalDays}</div><div style="font-size:9px;color:#6b7280">Total Days</div></div>
-          <div style="text-align:center"><div style="font-weight:700;font-size:14px;color:#16a34a">${s.attendance.presentDays}</div><div style="font-size:9px;color:#6b7280">Present</div></div>
-          <div style="text-align:center"><div style="font-weight:700;font-size:14px;color:#ef4444">${s.attendance.absentDays}</div><div style="font-size:9px;color:#6b7280">Absent</div></div>
-          <div style="text-align:center"><div style="font-weight:700;font-size:14px;color:${attColor}">${s.attendance.percentage != null ? s.attendance.percentage + "%" : "—"}</div><div style="font-size:9px;color:#6b7280">Attendance%</div></div>
-        </div>
-      </div>` : ""}
+      <table class="att">
+        <tr><td colspan="5" class="att-title">Attendance Summary (${resultDate} - ${resultDate})</td></tr>
+        <tr>
+          <td><b>Present:</b> ${att.presentDays}</td>
+          <td><b>Absent:</b> ${att.absentDays}</td>
+          <td><b>Leaves:</b> </td>
+          <td><b>Short Leave:</b> </td>
+          <td><b>Late:</b> ${att.lateDays}</td>
+        </tr>
+      </table>` : ""}
 
-      <!-- Teacher Remarks (from DB) -->
-      ${settings.showTeacherRemarks && s.teacherRemarks ? `
-      <div style="padding:10px 20px;border-top:1px solid #e5e7eb">
-        <div style="font-size:9px;color:#6b7280;text-transform:uppercase;font-weight:600;margin-bottom:4px">Teacher Remarks</div>
-        <div style="font-size:11px;font-style:italic;color:#374151">${s.teacherRemarks}</div>
-      </div>` : ""}
-
-      <!-- Remarks lines (for handwriting) -->
-      ${settings.showRemarksLines ? `
-      <div style="padding:10px 20px;border-top:1px solid #e5e7eb">
-        <div style="font-size:9px;color:#6b7280;text-transform:uppercase;font-weight:600;margin-bottom:6px">${settings.remarksLabel}</div>
-        ${remarksLines}
-      </div>` : ""}
-
-      <!-- Signature lines -->
+      <!-- Signatures -->
       ${settings.showSignatureLines ? `
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:12px 20px;border-top:1px solid #e5e7eb">
+      <div class="sigs">
         ${[settings.sig1Label, settings.sig2Label, settings.sig3Label].map(lbl => `
-        <div style="text-align:center;padding:0 10px">
-          <div style="border-bottom:1px solid #374151;height:32px;margin-bottom:4px"></div>
-          <div style="font-size:9px;color:#6b7280;text-transform:uppercase;font-weight:600">${lbl}</div>
+        <div class="sig">
+          <div class="sig-line"></div>
+          <div class="sig-lbl">${lbl}</div>
         </div>`).join("")}
       </div>` : ""}
 
-      <!-- Footer -->
-      ${settings.footerText ? `
-      <div style="padding:6px 20px;background:${ac};text-align:center">
-        <div style="font-size:9px;color:rgba(255,255,255,0.8)">${settings.footerText}</div>
-      </div>` : ""}
+      ${settings.footerText ? `<div class="footer">${settings.footerText}</div>` : ""}
     </div>`;
   };
 
   return `<!DOCTYPE html><html><head>
   <title>${settings.cardTitle} — ${data.className}</title>
   <style>
-    @page{size:A4;margin:6mm}
+    @page{size:A4;margin:10mm}
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#1a1a1a;background:#f3f4f6}
-    .card{width:198mm;min-height:285mm;margin:8mm auto;background:#fff;border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+    body{font-family:'Times New Roman',Georgia,serif;font-size:12px;color:#000;background:#e5e7eb}
+    .card{width:190mm;min-height:277mm;margin:8mm auto;background:#fff;padding:8mm 10mm;border:1px solid #ccc}
+    .hdr{display:flex;align-items:center;justify-content:center;gap:14px;position:relative;min-height:60px}
+    .logo{position:absolute;left:0;top:0;width:64px;height:64px;object-fit:contain}
+    .hdr-text{text-align:center}
+    .sname{font-size:22px;font-weight:700}
+    .saddr{font-size:12px;margin-top:2px}
+    .title{text-align:center;font-size:15px;font-weight:700;letter-spacing:1px;margin-top:22px}
+    .subtitle{text-align:center;font-size:12px;margin-top:2px}
+    .info-box{position:relative;border:1px solid #000;border-radius:10px;margin-top:14px;padding:10px 14px;min-height:120px}
+    .info-tbl{width:78%;border-collapse:collapse}
+    .info-tbl td{padding:5px 4px;font-size:12px;vertical-align:bottom}
+    .info-tbl .lbl{width:110px;color:#000}
+    .info-tbl .val{font-weight:700;border-bottom:1px solid #000;min-width:120px}
+    .photo{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:90px;height:104px;border:1px solid #999;border-radius:6px;overflow:hidden;background:#f3f4f6;display:flex;align-items:center;justify-content:center}
+    .photo img{width:100%;height:100%;object-fit:cover}
+    .marks{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}
+    .marks th,.marks td{border:1px solid #000;padding:6px 8px;text-align:left}
+    .marks th{background:#fff;font-weight:700}
+    .marks .c{text-align:center}
+    .marks .b{font-weight:700}
+    .marks .total td{background:#bdbdbd;font-weight:700}
+    .words{margin-top:12px;font-size:12px}
+    .words-lbl{text-decoration:underline}
+    .words-val{margin-left:10px;font-weight:700}
+    .remarks-box{width:100%;border-collapse:collapse;margin-top:14px;font-size:11px}
+    .remarks-box td{border:1px solid #000;padding:6px 8px;vertical-align:top}
+    .grade-cell{width:18%;white-space:nowrap}
+    .rem-cell{width:55%}
+    .date-cell{width:27%;white-space:nowrap}
+    .tr-text{font-size:11px}
+    .att{width:100%;border-collapse:collapse;margin-top:0;font-size:11px}
+    .att td{border:1px solid #000;padding:6px 8px}
+    .att-title{text-align:center;font-weight:700}
+    .sigs{display:flex;justify-content:space-between;margin-top:70px;gap:30px}
+    .sig{flex:1;text-align:center}
+    .sig-line{border-top:1px solid #000;margin:0 10px}
+    .sig-lbl{font-size:11px;margin-top:4px}
+    .footer{text-align:center;font-size:10px;color:#555;margin-top:18px}
     @media print{
       body{background:#fff}
-      .card{width:100%;min-height:calc(297mm - 12mm);margin:0;border:none;border-radius:0;box-shadow:none;overflow:hidden;page-break-after:always}
+      .card{width:100%;min-height:auto;margin:0;border:none;padding:0;page-break-after:always}
       .card:last-child{page-break-after:auto}
     }
   </style>
@@ -360,8 +471,6 @@ function CardDesignerDialog({
               <TabsList className="w-full rounded-none border-b px-3 pt-2 pb-0 h-auto gap-1 justify-start bg-transparent">
                 <TabsTrigger value="school" className="text-xs gap-1 rounded-t rounded-b-none data-[state=active]:bg-white data-[state=active]:shadow-sm"><School className="h-3 w-3" />School</TabsTrigger>
                 <TabsTrigger value="sections" className="text-xs gap-1 rounded-t rounded-b-none data-[state=active]:bg-white data-[state=active]:shadow-sm"><LayoutTemplate className="h-3 w-3" />Sections</TabsTrigger>
-                <TabsTrigger value="remarks" className="text-xs gap-1 rounded-t rounded-b-none data-[state=active]:bg-white data-[state=active]:shadow-sm"><PenLine className="h-3 w-3" />Remarks</TabsTrigger>
-                <TabsTrigger value="style" className="text-xs gap-1 rounded-t rounded-b-none data-[state=active]:bg-white data-[state=active]:shadow-sm"><Palette className="h-3 w-3" />Style</TabsTrigger>
               </TabsList>
 
               {/* School Info tab */}
@@ -397,12 +506,9 @@ function CardDesignerDialog({
               <TabsContent value="sections" className="px-4 pt-4 space-y-3 mt-0">
                 <p className="text-[11px] text-muted-foreground">Toggle which sections appear on the result card.</p>
                 {([
-                  ["showPhotoBox",       "Photo Box (placeholder)"],
-                  ["showPosition",       "Class Position / Rank"],
-                  ["showPromotionStatus","Pass / Fail Status"],
+                  ["showPhotoBox",       "Student Photo"],
                   ["showAttendance",     "Attendance Summary"],
-                  ["showTeacherRemarks", "Teacher Remarks (from DB)"],
-                  ["showRemarksLines",   "Remarks Lines (for handwriting)"],
+                  ["showTeacherRemarks", "Teacher's Remarks (from DB)"],
                   ["showSignatureLines", "Signature Lines"],
                 ] as [keyof CardSettings, string][]).map(([key, label]) => (
                   <div key={key} className="flex items-center justify-between">
@@ -426,51 +532,6 @@ function CardDesignerDialog({
                 )}
               </TabsContent>
 
-              {/* Remarks config tab */}
-              <TabsContent value="remarks" className="px-4 pt-4 space-y-3 mt-0">
-                <p className="text-[11px] text-muted-foreground">Configure the remarks/comments section on the card.</p>
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Remarks Section Label</Label>
-                  <Input value={draft.remarksLabel} onChange={e => set({ remarksLabel: e.target.value })} className="h-8 text-sm" placeholder="Class Teacher Remarks" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Number of Remark Lines</Label>
-                  <Select value={String(draft.remarksLineCount)} onValueChange={v => set({ remarksLineCount: Number(v) })}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {[1, 2, 3, 4].map(n => <SelectItem key={n} value={String(n)}>{n} {n === 1 ? "line" : "lines"}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-[10px] text-muted-foreground">Blank lines printed for handwritten remarks.</p>
-                </div>
-
-                <Separator />
-                <p className="text-[11px] text-muted-foreground font-medium">
-                  Teacher remarks pulled from Marks Entry (teacherRemarks field per exam) appear automatically when <strong>Teacher Remarks</strong> section is enabled.
-                </p>
-              </TabsContent>
-
-              {/* Style tab */}
-              <TabsContent value="style" className="px-4 pt-4 space-y-3 mt-0">
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Header / Accent Color</Label>
-                  <div className="flex items-center gap-3">
-                    <input type="color" value={draft.accentColor}
-                      onChange={e => set({ accentColor: e.target.value })}
-                      className="h-9 w-14 rounded border cursor-pointer p-0.5" />
-                    <Input value={draft.accentColor}
-                      onChange={e => set({ accentColor: e.target.value })}
-                      className="h-8 text-sm font-mono w-28" placeholder="#1e40af" />
-                  </div>
-                </div>
-                <div className="mt-2 grid grid-cols-5 gap-2">
-                  {["#1e40af","#0f766e","#7c3aed","#be123c","#b45309","#374151","#0369a1","#166534"].map(c => (
-                    <button key={c} onClick={() => set({ accentColor: c })}
-                      className="h-7 rounded border-2 transition-all"
-                      style={{ background: c, borderColor: draft.accentColor === c ? "#000" : "transparent" }} />
-                  ))}
-                </div>
-              </TabsContent>
             </Tabs>
           </div>
 
@@ -779,178 +840,162 @@ function ResultCardView({
   subjectNames: string[];
   settings: CardSettings;
 }) {
-  const ac = settings.accentColor;
-  const isPassing = (s.percentage ?? 0) >= 40;
-  const attOk = (s.attendance.percentage ?? 0) >= 75;
+  const result = s.result ?? ((s.percentage ?? 0) >= 40 ? "PASS" : "FAIL");
+  const schoolName = settings.schoolName || data.school?.name || "School Name";
+  const schoolAddress = settings.schoolAddress || data.school?.address || "";
+  const schoolPhone = settings.schoolPhone || data.school?.phone || "";
+  const logoUrl = data.school?.logoUrl || "";
+  const sessionName = data.sessionName || settings.academicYear || "";
+  const termLine = [data.termName, sessionName].filter(Boolean).join(" ");
+  const resultDate = formatDate(new Date());
+  const classSec = `${data.className}${s.sectionName ? ": " + s.sectionName : ""}`;
+  const marksWords = numberToWords(s.totalObtained);
+
+  const InfoRow = ({ l1, v1, l2, v2 }: { l1: string; v1: string; l2: string; v2: string }) => (
+    <tr>
+      <td className="py-1.5 pr-2 align-bottom text-gray-800 w-[110px]">{l1}</td>
+      <td className="py-1.5 pr-6 align-bottom font-bold border-b border-black min-w-[110px]">{v1 || "\u00A0"}</td>
+      <td className="py-1.5 pr-2 align-bottom text-gray-800 w-[90px]">{l2}</td>
+      <td className="py-1.5 align-bottom font-bold border-b border-black min-w-[90px]">{v2 || "\u00A0"}</td>
+    </tr>
+  );
 
   return (
-    <div className="max-w-2xl mx-auto rounded-lg overflow-hidden shadow-md bg-white border text-gray-900">
+    <div className="mx-auto bg-white text-black border border-gray-300 shadow-md p-8" style={{ maxWidth: "210mm", fontFamily: "'Times New Roman', Georgia, serif" }}>
       {/* Header */}
-      <div className="px-6 py-4 text-white flex items-center gap-4" style={{ background: ac }}>
-        {settings.showPhotoBox && (
-          <div className="w-14 h-14 rounded border-2 border-white/40 bg-white/15 flex-shrink-0 flex items-center justify-center">
-            <Users className="h-6 w-6 text-white/60" />
-          </div>
-        )}
-        <div className="flex-1 text-center">
-          <p className="text-lg font-bold tracking-wide">{settings.schoolName || "School Name"}</p>
-          {(settings.schoolAddress || settings.schoolPhone) && (
-            <p className="text-xs opacity-80 mt-0.5">
-              {settings.schoolAddress}{settings.schoolPhone ? ` · ${settings.schoolPhone}` : ""}
-            </p>
-          )}
-          <p className="text-xs font-semibold uppercase tracking-widest mt-1 opacity-90">{settings.cardTitle}</p>
-          {settings.academicYear && <p className="text-xs opacity-75 mt-0.5">Academic Year: {settings.academicYear}</p>}
+      <div className="relative flex items-center justify-center min-h-[64px]">
+        {logoUrl && <img src={logoUrl} alt="logo" className="absolute left-0 top-0 w-16 h-16 object-contain" />}
+        <div className="text-center">
+          <p className="text-2xl font-bold">{schoolName}</p>
+          {schoolAddress && <p className="text-sm mt-0.5">{schoolAddress}</p>}
+          {schoolPhone && <p className="text-sm">Ph: {schoolPhone}</p>}
         </div>
       </div>
 
-      {/* Student info */}
-      <div className="px-6 py-3 border-b grid grid-cols-4 gap-3" style={{ background: ac + "0d" }}>
-        {[
-          ["Student Name", s.studentName],
-          ["Class", data.className],
-          ["Roll No.", s.rollNo ?? "—"],
-          ["Term", data.termName ?? "—"],
-        ].map(([label, val]) => (
-          <div key={label}>
-            <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">{label}</p>
-            <p className="font-semibold text-sm">{val}</p>
+      {/* Title */}
+      <div className="text-center mt-6">
+        <p className="text-base font-bold tracking-wide">{settings.cardTitle.toUpperCase()}</p>
+        {termLine && <p className="text-sm mt-0.5">{termLine}</p>}
+      </div>
+
+      {/* Student info box */}
+      <div className="relative border border-black rounded-xl mt-4 px-4 py-3 min-h-[130px]">
+        <table className="w-[78%] border-collapse text-sm">
+          <tbody>
+            <tr>
+              <td className="py-1.5 pr-2 align-bottom text-gray-800 w-[110px]">Student's Name</td>
+              <td className="py-1.5 align-bottom font-bold border-b border-black" colSpan={3}>{s.studentName}</td>
+            </tr>
+            <tr>
+              <td className="py-1.5 pr-2 align-bottom text-gray-800">Father's Name</td>
+              <td className="py-1.5 align-bottom font-bold border-b border-black" colSpan={3}>{s.fatherName || "\u00A0"}</td>
+            </tr>
+            <InfoRow l1="Class/Sec" v1={classSec} l2="Roll No." v2={s.rollNo ?? ""} />
+            <InfoRow l1="Session" v1={sessionName} l2="Group" v2={s.gender ?? ""} />
+            <InfoRow l1="Adm/GR No." v1={s.admissionNo ?? ""} l2="Comp No." v2={s.admissionNo ?? ""} />
+          </tbody>
+        </table>
+        {settings.showPhotoBox && (
+          <div className="absolute right-5 top-1/2 -translate-y-1/2 w-[90px] h-[104px] border border-gray-400 rounded-md overflow-hidden bg-gray-100 flex items-center justify-center">
+            {s.photoUrl ? <img src={s.photoUrl} alt="student" className="w-full h-full object-cover" /> : <Users className="h-8 w-8 text-gray-300" />}
           </div>
-        ))}
+        )}
       </div>
 
       {/* Marks table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
-          <thead>
-            <tr style={{ background: ac + "18" }}>
-              <th className="text-left px-4 py-2 text-xs font-semibold uppercase border-b">Subject</th>
-              <th className="text-center px-3 py-2 text-xs font-semibold uppercase border-b">Max</th>
-              <th className="text-center px-3 py-2 text-xs font-semibold uppercase border-b">Obtained</th>
-              <th className="text-center px-3 py-2 text-xs font-semibold uppercase border-b">%</th>
-              <th className="text-center px-3 py-2 text-xs font-semibold uppercase border-b">Grade</th>
+      <table className="w-full border-collapse mt-4 text-sm">
+        <thead>
+          <tr>
+            <th className="border border-black px-2 py-1.5 text-center font-bold w-[6%]">Sr.</th>
+            <th className="border border-black px-2 py-1.5 text-left font-bold w-[34%]">Subject</th>
+            <th className="border border-black px-2 py-1.5 text-center font-bold w-[11%]">Total</th>
+            <th className="border border-black px-2 py-1.5 text-center font-bold w-[13%]">Obtained</th>
+            <th className="border border-black px-2 py-1.5 text-center font-bold w-[14%]">Percentage</th>
+            <th className="border border-black px-2 py-1.5 text-center font-bold w-[12%]">Status</th>
+            <th className="border border-black px-2 py-1.5 text-center font-bold w-[10%]">Grade</th>
+          </tr>
+        </thead>
+        <tbody>
+          {subjectNames.map((n, i) => {
+            const sub = s.subjects.find(x => x.subjectName === n);
+            const status = sub ? (sub.isAbsent ? "ABSENT" : (sub.status ?? ((sub.percentage ?? 0) >= 40 ? "PASS" : "FAIL"))) : "—";
+            return (
+              <tr key={n}>
+                <td className="border border-black px-2 py-1.5 text-center">{i + 1}</td>
+                <td className="border border-black px-2 py-1.5">{n}</td>
+                <td className="border border-black px-2 py-1.5 text-center">{sub?.max ?? "—"}</td>
+                <td className="border border-black px-2 py-1.5 text-center">{sub ? (sub.isAbsent ? "—" : sub.obtained) : "—"}</td>
+                <td className="border border-black px-2 py-1.5 text-center">{sub?.percentage != null ? `${sub.percentage}%` : "—"}</td>
+                <td className="border border-black px-2 py-1.5 text-center">{status}</td>
+                <td className="border border-black px-2 py-1.5 text-center font-bold">{sub?.grade ?? "—"}</td>
+              </tr>
+            );
+          })}
+          <tr style={{ background: "#bdbdbd" }} className="font-bold">
+            <td className="border border-black px-2 py-1.5 text-center"></td>
+            <td className="border border-black px-2 py-1.5">Total</td>
+            <td className="border border-black px-2 py-1.5 text-center">{s.totalMax}</td>
+            <td className="border border-black px-2 py-1.5 text-center">{s.totalObtained}</td>
+            <td className="border border-black px-2 py-1.5 text-center">{s.percentage != null ? `${s.percentage}%` : "—"}</td>
+            <td className="border border-black px-2 py-1.5 text-center">{result}</td>
+            <td className="border border-black px-2 py-1.5 text-center">{s.grade ?? "—"}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      {/* Marks in words */}
+      <div className="mt-3 text-sm">
+        <span className="underline">(Marks in words)</span>
+        <span className="ml-2 font-bold">The candidate is {result} and obtained marks ({marksWords})</span>
+      </div>
+
+      {/* Grade / Remarks / Result Date + Teacher remarks */}
+      <table className="w-full border-collapse mt-3 text-xs">
+        <tbody>
+          <tr>
+            <td className="border border-black px-2 py-1.5 align-top whitespace-nowrap w-[18%]"><b>Grade :</b>{s.grade ?? "—"}</td>
+            <td className="border border-black px-2 py-1.5 align-top w-[55%]"><b>Remarks :</b>{s.teacherRemarks ?? "Keep up the good work and aim for even greater success."}</td>
+            <td className="border border-black px-2 py-1.5 align-top whitespace-nowrap w-[27%]"><b>Result Date :</b>{resultDate}</td>
+          </tr>
+          {settings.showTeacherRemarks && (
+            <tr>
+              <td className="border border-black px-2 py-1.5 align-top whitespace-nowrap"><b>Teacher's Remarks:</b></td>
+              <td className="border border-black px-2 py-1.5 align-top" colSpan={2}>{s.teacherRemarks || "\u00A0"}</td>
             </tr>
-          </thead>
+          )}
+        </tbody>
+      </table>
+
+      {/* Attendance summary */}
+      {settings.showAttendance && (
+        <table className="w-full border-collapse text-xs">
           <tbody>
-            {subjectNames.map((n, i) => {
-              const sub = s.subjects.find(x => x.subjectName === n);
-              return (
-                <tr key={n} className={i % 2 === 0 ? "bg-white" : "bg-gray-50/60"}>
-                  <td className="px-4 py-2 border-b border-gray-100 font-medium">{n}</td>
-                  <td className="px-3 py-2 border-b border-gray-100 text-center text-gray-500">{sub?.max ?? "—"}</td>
-                  <td className="px-3 py-2 border-b border-gray-100 text-center font-semibold">
-                    {sub ? (sub.isAbsent ? <span className="text-red-500 text-xs">Absent</span> : sub.obtained) : "—"}
-                  </td>
-                  <td className="px-3 py-2 border-b border-gray-100 text-center text-gray-500">
-                    {sub?.percentage != null ? `${sub.percentage}%` : "—"}
-                  </td>
-                  <td className="px-3 py-2 border-b border-gray-100 text-center">
-                    <span className={gradeColor(sub?.grade ?? null)}>{sub?.grade ?? "—"}</span>
-                  </td>
-                </tr>
-              );
-            })}
-            <tr className="font-bold" style={{ background: ac + "10" }}>
-              <td className="px-4 py-2 text-xs uppercase tracking-wide">Total</td>
-              <td className="px-3 py-2 text-center">{s.totalMax}</td>
-              <td className="px-3 py-2 text-center">{s.totalObtained}</td>
-              <td className="px-3 py-2 text-center">{s.percentage != null ? `${s.percentage}%` : "—"}</td>
-              <td className="px-3 py-2 text-center"><Badge variant={gradeBadgeVariant(s.grade)}>{s.grade ?? "—"}</Badge></td>
+            <tr><td className="border border-black px-2 py-1.5 text-center font-bold" colSpan={5}>Attendance Summary ({resultDate} - {resultDate})</td></tr>
+            <tr>
+              <td className="border border-black px-2 py-1.5"><b>Present:</b> {s.attendance.presentDays}</td>
+              <td className="border border-black px-2 py-1.5"><b>Absent:</b> {s.attendance.absentDays}</td>
+              <td className="border border-black px-2 py-1.5"><b>Leaves:</b> </td>
+              <td className="border border-black px-2 py-1.5"><b>Short Leave:</b> </td>
+              <td className="border border-black px-2 py-1.5"><b>Late:</b> {s.attendance.lateDays}</td>
             </tr>
           </tbody>
         </table>
-      </div>
-
-      {/* Summary bar */}
-      <div className="grid divide-x border-t" style={{ gridTemplateColumns: `repeat(${2 + (settings.showPosition ? 1 : 0) + (settings.showPromotionStatus ? 1 : 0)}, 1fr)` }}>
-        <div className="px-4 py-3 text-center">
-          <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">Grade</p>
-          <p className="text-2xl font-bold mt-0.5" style={{ color: ac }}>{s.grade ?? "—"}</p>
-        </div>
-        <div className="px-4 py-3 text-center">
-          <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">Percentage</p>
-          <p className="text-2xl font-bold mt-0.5">{s.percentage != null ? `${s.percentage}%` : "—"}</p>
-        </div>
-        {settings.showPosition && (
-          <div className="px-4 py-3 text-center">
-            <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">Class Rank</p>
-            <p className="text-2xl font-bold mt-0.5">{s.rank}<span className="text-xs text-gray-400 font-normal ml-0.5">/{data.totalStudents}</span></p>
-          </div>
-        )}
-        {settings.showPromotionStatus && (
-          <div className="px-4 py-3 text-center">
-            <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">Status</p>
-            <p className={`text-sm font-bold mt-1.5 flex items-center justify-center gap-1 ${isPassing ? "text-emerald-600" : "text-red-600"}`}>
-              {isPassing ? <><CheckCircle className="h-4 w-4" />PASS</> : <><XCircle className="h-4 w-4" />FAIL</>}
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Attendance */}
-      {settings.showAttendance && (
-        <div className={`px-6 py-3 border-t ${attOk ? "bg-emerald-50/60" : "bg-red-50/40"}`}>
-          <div className="flex items-center gap-2 mb-2">
-            <Calendar className="h-3.5 w-3.5 text-gray-500" />
-            <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">Attendance</p>
-          </div>
-          <div className="grid grid-cols-4 gap-2">
-            {[
-              ["Total Days", s.attendance.totalDays, "text-gray-700"],
-              ["Present", s.attendance.presentDays, "text-emerald-600"],
-              ["Absent", s.attendance.absentDays, "text-red-500"],
-              ["Attendance %", s.attendance.percentage != null ? `${s.attendance.percentage}%` : "—", attOk ? "text-emerald-600" : "text-red-500"],
-            ].map(([label, val, cls]) => (
-              <div key={String(label)} className="text-center">
-                <p className={`text-base font-bold ${cls}`}>{val}</p>
-                <p className="text-[10px] text-gray-500">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Teacher remarks from DB */}
-      {settings.showTeacherRemarks && s.teacherRemarks && (
-        <div className="px-6 py-3 border-t bg-amber-50/40">
-          <div className="flex items-center gap-2 mb-1">
-            <MessageSquare className="h-3.5 w-3.5 text-amber-600" />
-            <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">Teacher Remarks</p>
-          </div>
-          <p className="text-sm italic text-gray-700">{s.teacherRemarks}</p>
-        </div>
-      )}
-
-      {/* Remarks lines */}
-      {settings.showRemarksLines && (
-        <div className="px-6 py-3 border-t">
-          <div className="flex items-center gap-2 mb-2">
-            <PenLine className="h-3.5 w-3.5 text-gray-400" />
-            <p className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">{settings.remarksLabel}</p>
-          </div>
-          {Array.from({ length: settings.remarksLineCount }).map((_, i) => (
-            <div key={i} className="border-b border-dashed border-gray-300 h-6 mb-1.5" />
-          ))}
-        </div>
       )}
 
       {/* Signatures */}
       {settings.showSignatureLines && (
-        <div className="px-6 pt-3 pb-5 border-t grid grid-cols-3 gap-4">
+        <div className="flex justify-between gap-8 mt-20">
           {[settings.sig1Label, settings.sig2Label, settings.sig3Label].map(label => (
-            <div key={label} className="text-center">
-              <div className="border-b border-gray-400 h-8 mb-1" />
-              <p className="text-[10px] text-gray-500 uppercase tracking-wide font-semibold">{label}</p>
+            <div key={label} className="flex-1 text-center">
+              <div className="border-t border-black mx-3" />
+              <p className="text-xs mt-1">{label}</p>
             </div>
           ))}
         </div>
       )}
 
-      {/* Footer */}
       {settings.footerText && (
-        <div className="px-6 py-2 text-center" style={{ background: ac }}>
-          <p className="text-xs text-white/80">{settings.footerText}</p>
-        </div>
+        <div className="text-center text-[10px] text-gray-500 mt-4">{settings.footerText}</div>
       )}
     </div>
   );

@@ -5,6 +5,8 @@ import {
   db,
   classesTable,
   sectionsTable,
+  schoolsTable,
+  sessionsTable,
   subjectsTable,
   termsTable,
   studentsTable,
@@ -1154,6 +1156,19 @@ router.get("/exams/class-result-cards", async (req, res): Promise<void> => {
     termName = t?.name ?? null;
   }
 
+  // School header (name / address / phone / logo) for the result card
+  const [school] = await db.select().from(schoolsTable)
+    .where(eq(schoolsTable.id, ctx.schoolId!));
+
+  // Current session name
+  const [currentSession] = await db.select().from(sessionsTable)
+    .where(and(eq(sessionsTable.schoolId, ctx.schoolId!), eq(sessionsTable.isCurrent, true)));
+
+  // Section names map for this class
+  const classSections = await db.select().from(sectionsTable)
+    .where(and(eq(sectionsTable.schoolId, ctx.schoolId!), eq(sectionsTable.classId, classId)));
+  const sectionMap = new Map(classSections.map(s => [s.id, s.name]));
+
   const students = await db.select().from(studentsTable)
     .where(and(eq(studentsTable.schoolId, ctx.schoolId!), eq(studentsTable.classId, classId)));
 
@@ -1223,19 +1238,29 @@ router.get("/exams/class-result-cards", async (req, res): Promise<void> => {
     return {
       studentId: student.id,
       studentName: `${student.firstName} ${student.lastName}`,
-      rollNo: student.rollNo ?? null,
-      subjects: Array.from(subjectSummary.entries()).map(([, d]) => ({
-        subjectName: d.subjectName,
-        obtained: d.obtained,
-        max: d.max,
-        percentage: d.max > 0 ? Math.round((d.obtained / d.max) * 1000) / 10 : null,
-        grade: d.max > 0 ? rcGradeLetter((d.obtained / d.max) * 100) : null,
-        isAbsent: d.isAbsent,
-      })),
+      rollNo: student.classRollNo ?? null,
+      fatherName: student.guardianName ?? null,
+      admissionNo: student.admissionNo ?? null,
+      photoUrl: student.photoUrl ?? null,
+      gender: student.gender ?? null,
+      sectionName: student.sectionId ? (sectionMap.get(student.sectionId) ?? null) : null,
+      subjects: Array.from(subjectSummary.entries()).map(([, d]) => {
+        const pct = d.max > 0 ? Math.round((d.obtained / d.max) * 1000) / 10 : null;
+        return {
+          subjectName: d.subjectName,
+          obtained: d.obtained,
+          max: d.max,
+          percentage: pct,
+          grade: d.max > 0 ? rcGradeLetter((d.obtained / d.max) * 100) : null,
+          status: d.isAbsent ? "ABSENT" : (pct != null && pct >= 40 ? "PASS" : "FAIL"),
+          isAbsent: d.isAbsent,
+        };
+      }),
       totalObtained,
       totalMax,
       percentage,
       grade: percentage != null ? rcGradeLetter(percentage) : null,
+      result: percentage != null && percentage >= 40 ? "PASS" : "FAIL",
       rank: 0,
     };
   });
@@ -1301,6 +1326,13 @@ router.get("/exams/class-result-cards", async (req, res): Promise<void> => {
     className: cls.name,
     termId: termId ?? null,
     termName,
+    sessionName: currentSession?.name ?? null,
+    school: {
+      name: school?.name ?? null,
+      address: school?.address ?? null,
+      phone: school?.phone ?? null,
+      logoUrl: school?.logoUrl ?? null,
+    },
     totalStudents: studentResultsFull.length,
     totalDays,
     students: studentResultsFull,
