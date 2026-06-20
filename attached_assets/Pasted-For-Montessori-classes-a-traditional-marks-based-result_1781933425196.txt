@@ -1,0 +1,106 @@
+For Montessori classes, a traditional marks-based result card is not ideal. A **Domain-Based Assessment Report** works much better, where students are evaluated across multiple developmental areas.
+
+### Suggested Montessori Result Report Structure
+
+#### 1. Student Information
+
+* Student Name
+* Admission No.
+* Class / Level
+* Session
+* Assessment Term
+* Teacher Name
+* Attendance %
+
+---
+
+### 2. Assessment Domains
+
+| Domain                         | Skills Assessed                                                 | Rating |
+| ------------------------------ | --------------------------------------------------------------- | ------ |
+| Language & Literacy            | Letter Recognition, Phonics, Vocabulary, Speaking, Storytelling | ⭐⭐⭐⭐⭐  |
+| Mathematics                    | Number Recognition, Counting, Sorting, Shapes, Patterns         | ⭐⭐⭐⭐⭐  |
+| Practical Life                 | Self-Care, Independence, Responsibility, Organization           | ⭐⭐⭐⭐⭐  |
+| Sensorial Development          | Observation, Matching, Classification, Sensory Activities       | ⭐⭐⭐⭐⭐  |
+| Social & Emotional Development | Sharing, Cooperation, Confidence, Respect                       | ⭐⭐⭐⭐⭐  |
+| Physical Development           | Fine Motor Skills, Gross Motor Skills, Coordination             | ⭐⭐⭐⭐⭐  |
+| Creative Arts                  | Drawing, Coloring, Craft Work, Creativity                       | ⭐⭐⭐⭐⭐  |
+| Islamic / Moral Values         | Manners, Dua Memorization, Good Behavior                        | ⭐⭐⭐⭐⭐  |
+| General Knowledge              | Environment Awareness, Community Helpers, Nature                | ⭐⭐⭐⭐⭐  |
+| Technology Awareness           | Basic Computer & Digital Learning Activities                    | ⭐⭐⭐⭐⭐  |
+
+---
+
+### 3. Rating Scale
+
+| Grade | Description   |
+| ----- | ------------- |
+| A+    | Outstanding   |
+| A     | Excellent     |
+| B+    | Very Good     |
+| B     | Good          |
+| C     | Developing    |
+| D     | Needs Support |
+
+Or
+
+| Rating | Description                  |
+| ------ | ---------------------------- |
+| 5      | Exceeding Expectations       |
+| 4      | Meeting Expectations         |
+| 3      | Progressing Well             |
+| 2      | Needs Improvement            |
+| 1      | Significant Support Required |
+
+---
+
+### 4. Learning Habits
+
+| Habit                  | Rating |
+| ---------------------- | ------ |
+| Participation          | A      |
+| Attention Span         | A      |
+| Following Instructions | B+     |
+| Classroom Behavior     | A      |
+| Neatness               | A      |
+| Teamwork               | A      |
+
+---
+
+### 5. Teacher Remarks
+
+> Demonstrates strong communication skills and participates actively in classroom activities. Continues to show growth in mathematical concepts and social interaction.
+
+---
+
+### 6. Parent Acknowledgement
+
+Parent Signature: ___________
+
+---
+
+### 7. Class Teacher & Principal Signatures
+
+Class Teacher: ___________
+
+Principal: ___________
+
+---
+
+### Advanced EdvixPro Features
+
+For your EdvixPro Montessori Result Module, you can add:
+
+* Multiple Assessment Terms (Monthly, Quarterly, Mid-Term, Final)
+* Domain-wise Grading
+* Skill-wise Checklist
+* Teacher Remarks Bank
+* AI Generated Remarks
+* Progress Comparison with Previous Terms
+* Student Portfolio Attachments
+* Growth Graphs & Analytics
+* Printable A4 Report Card
+* Parent Portal Result Access
+* PDF Download & WhatsApp Sharing
+
+This structure is suitable for Play Group, Nursery, Prep, KG-I, and KG-II classes.

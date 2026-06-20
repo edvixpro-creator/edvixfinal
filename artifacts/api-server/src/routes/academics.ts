@@ -1369,6 +1369,107 @@ router.get("/exams/class-result-cards", async (req, res): Promise<void> => {
   });
 });
 
+// ── MONTESSORI ASSESSMENT MODULE ────────────────────────────────────────────
+
+// GET /montessori/domains
+router.get("/montessori/domains", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const rows = await db.execute(sql`SELECT id, name, skills_description AS "skillsDescription", order_index AS "orderIndex" FROM montessori_domains WHERE school_id = ${ctx.schoolId!}::uuid ORDER BY order_index, created_at`);
+  res.json(rows.rows);
+});
+
+// POST /montessori/domains
+router.post("/montessori/domains", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { name, skillsDescription, orderIndex } = req.body as { name: string; skillsDescription?: string; orderIndex?: number };
+  if (!name) { res.status(400).json({ error: "name is required" }); return; }
+  const rows = await db.execute(sql`INSERT INTO montessori_domains (school_id, name, skills_description, order_index) VALUES (${ctx.schoolId!}::uuid, ${name}, ${skillsDescription ?? null}, ${orderIndex ?? 0}) RETURNING id, name, skills_description AS "skillsDescription", order_index AS "orderIndex"`);
+  res.status(201).json(rows.rows[0]);
+});
+
+// PUT /montessori/domains/:domainId
+router.put("/montessori/domains/:domainId", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { domainId } = req.params as { domainId: string };
+  const { name, skillsDescription, orderIndex } = req.body as { name: string; skillsDescription?: string; orderIndex?: number };
+  await db.execute(sql`UPDATE montessori_domains SET name = ${name}, skills_description = ${skillsDescription ?? null}, order_index = ${orderIndex ?? 0} WHERE id = ${domainId}::uuid AND school_id = ${ctx.schoolId!}::uuid`);
+  res.json({ ok: true });
+});
+
+// DELETE /montessori/domains/:domainId
+router.delete("/montessori/domains/:domainId", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { domainId } = req.params as { domainId: string };
+  await db.execute(sql`DELETE FROM montessori_entries WHERE domain_id = ${domainId}::uuid AND school_id = ${ctx.schoolId!}::uuid`);
+  await db.execute(sql`DELETE FROM montessori_domains WHERE id = ${domainId}::uuid AND school_id = ${ctx.schoolId!}::uuid`);
+  res.sendStatus(204);
+});
+
+// POST /montessori/seed-domains
+router.post("/montessori/seed-domains", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const defaults = [
+    { name: "Language & Literacy", skills: "Letter Recognition, Phonics, Vocabulary, Speaking, Storytelling", idx: 0 },
+    { name: "Mathematics", skills: "Number Recognition, Counting, Sorting, Shapes, Patterns", idx: 1 },
+    { name: "Practical Life", skills: "Self-Care, Independence, Responsibility, Organization", idx: 2 },
+    { name: "Sensorial Development", skills: "Observation, Matching, Classification, Sensory Activities", idx: 3 },
+    { name: "Social & Emotional Development", skills: "Sharing, Cooperation, Confidence, Respect", idx: 4 },
+    { name: "Physical Development", skills: "Fine Motor Skills, Gross Motor Skills, Coordination", idx: 5 },
+    { name: "Creative Arts", skills: "Drawing, Coloring, Craft Work, Creativity", idx: 6 },
+    { name: "Islamic / Moral Values", skills: "Manners, Dua Memorization, Good Behavior", idx: 7 },
+    { name: "General Knowledge", skills: "Environment Awareness, Community Helpers, Nature", idx: 8 },
+    { name: "Technology Awareness", skills: "Basic Computer & Digital Learning Activities", idx: 9 },
+  ];
+  for (const d of defaults) {
+    await db.execute(sql`INSERT INTO montessori_domains (school_id, name, skills_description, order_index) VALUES (${ctx.schoolId!}::uuid, ${d.name}, ${d.skills}, ${d.idx})`);
+  }
+  res.json({ ok: true, count: defaults.length });
+});
+
+// GET /montessori/entries?examId=&classId=
+router.get("/montessori/entries", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { examId, classId } = req.query as { examId?: string; classId?: string };
+  if (!examId || !classId) { res.status(400).json({ error: "examId and classId required" }); return; }
+  const students = await db.select({
+    id: studentsTable.id, firstName: studentsTable.firstName, lastName: studentsTable.lastName,
+    admissionNo: studentsTable.admissionNo, classRollNo: studentsTable.classRollNo, sectionId: studentsTable.sectionId,
+  }).from(studentsTable).where(and(eq(studentsTable.schoolId, ctx.schoolId!), eq(studentsTable.classId, classId)))
+    .orderBy(sql`${studentsTable.classRollNo} ASC NULLS LAST`, studentsTable.lastName);
+
+  const allEntries = (await db.execute(sql`SELECT student_id AS "studentId", domain_id AS "domainId", rating FROM montessori_entries WHERE school_id = ${ctx.schoolId!}::uuid AND exam_id = ${examId}::uuid`)).rows;
+  const allMetas  = (await db.execute(sql`SELECT student_id AS "studentId", teacher_remarks AS "teacherRemarks", learning_habits AS "learningHabits", attendance_pct AS "attendancePct" FROM montessori_meta WHERE school_id = ${ctx.schoolId!}::uuid AND exam_id = ${examId}::uuid`)).rows;
+
+  const studentIds = new Set(students.map(s => s.id));
+  const entries = (allEntries as any[]).filter(e => studentIds.has(e.studentId));
+  const metas   = (allMetas  as any[]).filter(m => studentIds.has(m.studentId));
+  res.json({ students, entries, metas });
+});
+
+// POST /montessori/entries/save
+router.post("/montessori/entries/save", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { examId, studentId, ratings } = req.body as { examId: string; studentId: string; ratings: { domainId: string; rating: string | null }[] };
+  for (const r of ratings) {
+    if (r.rating) {
+      await db.execute(sql`INSERT INTO montessori_entries (school_id, exam_id, student_id, domain_id, rating) VALUES (${ctx.schoolId!}::uuid, ${examId}::uuid, ${studentId}::uuid, ${r.domainId}::uuid, ${r.rating}) ON CONFLICT (school_id, exam_id, student_id, domain_id) DO UPDATE SET rating = EXCLUDED.rating`);
+    } else {
+      await db.execute(sql`DELETE FROM montessori_entries WHERE school_id = ${ctx.schoolId!}::uuid AND exam_id = ${examId}::uuid AND student_id = ${studentId}::uuid AND domain_id = ${r.domainId}::uuid`);
+    }
+  }
+  res.json({ ok: true });
+});
+
+// POST /montessori/meta
+router.post("/montessori/meta", async (req, res): Promise<void> => {
+  const ctx = getCtx(req);
+  const { examId, studentId, teacherRemarks, learningHabits, attendancePct } = req.body as { examId: string; studentId: string; teacherRemarks?: string; learningHabits?: Record<string, string>; attendancePct?: number };
+  await db.execute(sql`INSERT INTO montessori_meta (school_id, exam_id, student_id, teacher_remarks, learning_habits, attendance_pct) VALUES (${ctx.schoolId!}::uuid, ${examId}::uuid, ${studentId}::uuid, ${teacherRemarks ?? null}, ${JSON.stringify(learningHabits ?? {})}::jsonb, ${attendancePct ?? null}) ON CONFLICT (school_id, exam_id, student_id) DO UPDATE SET teacher_remarks = EXCLUDED.teacher_remarks, learning_habits = EXCLUDED.learning_habits, attendance_pct = EXCLUDED.attendance_pct`);
+  res.json({ ok: true });
+});
+
+// ── END MONTESSORI ────────────────────────────────────────────────────────────
+
 // DELETE /exams/:examId
 router.delete("/exams/:examId", async (req, res): Promise<void> => {
   const params = DeleteExamParams.safeParse(req.params);

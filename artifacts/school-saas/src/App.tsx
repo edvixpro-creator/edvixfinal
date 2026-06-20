@@ -45,6 +45,7 @@ import AttReportsPage from "@/pages/school/attendance/reports";
 import AttSettingsPage from "@/pages/school/attendance/settings";
 import PromotionPage from "@/pages/school/promotion";
 import ExamsPage from "@/pages/school/exams";
+import MontessoriPage from "@/pages/school/montessori";
 import GradesPage from "@/pages/school/grades";
 import ReportCardsPage from "@/pages/school/report-cards";
 import TimetablePage from "@/pages/school/timetable";
@@ -627,6 +628,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/terms" component={() => <Layout><TermsPage /></Layout>} />
             <Route path="/attendance" component={() => <Layout><AttendancePage /></Layout>} />
             <Route path="/exams" component={() => <Layout><ExamsPage /></Layout>} />
+            <Route path="/montessori" component={() => <Layout><MontessoriPage /></Layout>} />
             <Route path="/grades" component={() => <Layout><GradesPage /></Layout>} />
             <Route path="/report-cards" component={() => <Layout><ReportCardsPage /></Layout>} />
             <Route path="/timetable" component={() => <Layout><TimetablePage /></Layout>} />

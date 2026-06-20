@@ -86,6 +86,7 @@ import {
   PiggyBank,
   Package,
   ArrowRight,
+  Star,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -740,7 +741,15 @@ function AppSidebar({ me, location }: { me: any; location: string }) {
           { title: "Audit Logs", url: "/fees/audit", icon: ClipboardList },
         ],
       },
-      { title: "Examination", url: "/exams", icon: GraduationCap, moduleKey: "examination" },
+      {
+        title: "Examination",
+        icon: GraduationCap,
+        moduleKey: "examination",
+        children: [
+          { title: "Exams", url: "/exams", icon: GraduationCap },
+          { title: "Montessori Assessment", url: "/montessori", icon: Star },
+        ],
+      },
       { title: "Curriculum", url: "/curriculum", icon: BookOpen, moduleKey: "curriculum" },
       { title: "Performance Tests", url: "/performance-tests", icon: BarChart2, moduleKey: "performance_tests" },
       { title: "Timetable", url: "/timetable", icon: Calendar, moduleKey: "timetable" },
