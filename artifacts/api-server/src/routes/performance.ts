@@ -27,7 +27,7 @@ const TestBody = z.object({
   description: z.string().nullable().optional(),
 });
 
-router.get("/performance-tests", requireRole("school_admin"), async (req, res): Promise<void> => {
+router.get("/performance-tests", requireRole("school_admin", "teacher"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const classId = req.query.classId as string | undefined;
   const where = classId
@@ -94,7 +94,7 @@ router.get("/performance-tests", requireRole("school_admin"), async (req, res): 
   })));
 });
 
-router.post("/performance-tests", requireRole("school_admin"), async (req, res): Promise<void> => {
+router.post("/performance-tests", requireRole("school_admin", "teacher"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const parsed = TestBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
@@ -102,7 +102,7 @@ router.post("/performance-tests", requireRole("school_admin"), async (req, res):
   res.status(201).json(row);
 });
 
-router.patch("/performance-tests/:testId", requireRole("school_admin"), async (req, res): Promise<void> => {
+router.patch("/performance-tests/:testId", requireRole("school_admin", "teacher"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const parsed = TestBody.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
@@ -113,7 +113,7 @@ router.patch("/performance-tests/:testId", requireRole("school_admin"), async (r
   res.json(row);
 });
 
-router.delete("/performance-tests/:testId", requireRole("school_admin"), async (req, res): Promise<void> => {
+router.delete("/performance-tests/:testId", requireRole("school_admin", "teacher"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   await db.delete(performanceResultsTable).where(
     and(eq(performanceResultsTable.testId, req.params.testId), eq(performanceResultsTable.schoolId, ctx.schoolId!))
@@ -124,7 +124,7 @@ router.delete("/performance-tests/:testId", requireRole("school_admin"), async (
   res.sendStatus(204);
 });
 
-router.get("/performance-results", requireRole("school_admin"), async (req, res): Promise<void> => {
+router.get("/performance-results", requireRole("school_admin", "teacher"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const testId = req.query.testId as string;
   if (!testId) { res.status(400).json({ error: "testId required" }); return; }
@@ -162,7 +162,7 @@ router.get("/performance-results", requireRole("school_admin"), async (req, res)
   });
 });
 
-router.post("/performance-results/bulk", requireRole("school_admin"), async (req, res): Promise<void> => {
+router.post("/performance-results/bulk", requireRole("school_admin", "teacher"), async (req, res): Promise<void> => {
   const ctx = getCtx(req);
   const { testId, entries } = z.object({
     testId: z.string(),
