@@ -1456,6 +1456,8 @@ function ResultsTab() {
   const [rtFilterSubject, setRtFilterSubject] = useState("");
   const [showFullClass, setShowFullClass] = useState(false);
   const [fullClassExamId, setFullClassExamId] = useState(""); // optional exam filter for full class view
+  const [fcSectionFilter, setFcSectionFilter] = useState(""); // section filter inside full class table
+  const [studentSearch, setStudentSearch] = useState(""); // name search for both views
 
   const { data: allExams } = useListExams({}, { query: { queryKey: getListExamsQueryKey() } });
   const { data: rtClasses } = useListClasses({ query: { queryKey: getListClassesQueryKey() } });
@@ -1627,6 +1629,8 @@ function ResultsTab() {
           setRtFilterSubject("");
           setExamId("");
           setFullClassExamId("");
+          setFcSectionFilter("");
+          setStudentSearch("");
         }}>
           <SelectTrigger className="w-36 h-8 text-sm"><SelectValue placeholder="All classes" /></SelectTrigger>
           <SelectContent>
@@ -1789,13 +1793,34 @@ function ResultsTab() {
             </div>
           ) : classOverview ? (
             <div className="border rounded-md bg-card overflow-x-auto">
-              <div className="px-4 py-3 border-b flex items-center justify-between">
+              <div className="px-4 py-3 border-b flex items-center justify-between flex-wrap gap-3">
                 <div>
                   <p className="font-semibold text-sm">{classOverview.className}</p>
                   <p className="text-xs text-muted-foreground">
                     {classOverview.students?.length ?? 0} students · {(classOverview.columns ?? []).length} subject{(classOverview.columns ?? []).length !== 1 ? "s" : ""}
                     {(classOverview.columns ?? []).length > 0 && ` · Total: ${(classOverview.columns ?? []).reduce((s, c) => s + c.maxMarks, 0)} marks`}
                   </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="relative">
+                    <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                    <input
+                      type="text"
+                      placeholder="Search student…"
+                      value={studentSearch}
+                      onChange={e => setStudentSearch(e.target.value)}
+                      className="pl-7 pr-3 h-8 text-sm rounded-md border bg-background focus:outline-none focus:ring-2 focus:ring-ring w-40"
+                    />
+                  </div>
+                  {rtSections.length > 0 && (
+                    <Select value={fcSectionFilter || "_all_"} onValueChange={v => setFcSectionFilter(v === "_all_" ? "" : v)}>
+                      <SelectTrigger className="w-32 h-8 text-sm"><SelectValue placeholder="All sections" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="_all_">All sections</SelectItem>
+                        {rtSections.map((sec: any) => <SelectItem key={sec.id} value={sec.name}>{sec.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
               </div>
               {(classOverview.columns ?? []).length === 0 ? (
@@ -1820,7 +1845,12 @@ function ResultsTab() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(classOverview.students ?? []).map((s, idx) => (
+                    {(classOverview.students ?? [])
+                      .filter(s =>
+                        (!fcSectionFilter || s.sectionName === fcSectionFilter) &&
+                        (!studentSearch || s.studentName.toLowerCase().includes(studentSearch.toLowerCase()))
+                      )
+                      .map((s, idx) => (
                       <TableRow key={s.studentId}>
                         <TableCell className="text-center text-muted-foreground text-sm">{s.rollNo ?? (idx + 1)}</TableCell>
                         <TableCell className="font-medium text-sm">
@@ -1883,6 +1913,23 @@ function ResultsTab() {
           <Skeleton className="h-64" />
         ) : results ? (
           <div className="border rounded-md bg-card overflow-x-auto">
+            <div className="px-4 py-2 border-b flex items-center gap-2">
+              <div className="relative">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Search student…"
+                  value={studentSearch}
+                  onChange={e => setStudentSearch(e.target.value)}
+                  className="pl-7 pr-3 h-8 text-sm rounded-md border bg-background focus:outline-none focus:ring-2 focus:ring-ring w-44"
+                />
+              </div>
+              {studentSearch && (
+                <span className="text-xs text-muted-foreground">
+                  {(results.entries as any[]).filter((e: any) => e.studentName?.toLowerCase().includes(studentSearch.toLowerCase())).length} result{(results.entries as any[]).filter((e: any) => e.studentName?.toLowerCase().includes(studentSearch.toLowerCase())).length !== 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1898,7 +1945,9 @@ function ResultsTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(results.entries as any[]).map((e: any, idx: number) => (
+                {(results.entries as any[])
+                  .filter((e: any) => !studentSearch || e.studentName?.toLowerCase().includes(studentSearch.toLowerCase()))
+                  .map((e: any, idx: number) => (
                   <TableRow key={e.studentId}>
                     <TableCell className="text-muted-foreground text-sm">{idx + 1}</TableCell>
                     <TableCell className="text-muted-foreground text-sm">{e.rollNumber ?? "—"}</TableCell>
