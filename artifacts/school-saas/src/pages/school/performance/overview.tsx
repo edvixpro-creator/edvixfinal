@@ -44,7 +44,7 @@ export default function OverviewPage({ onNavigate }: Props) {
     { label: "Total Tests Created", value: data?.totalTests ?? 0, icon: FileText, color: "bg-blue-50 text-blue-600" },
     { label: "Avg Score (all tests)", value: data ? `${data.avgScore}` : "—", icon: TrendingUp, color: "bg-green-50 text-green-600" },
     { label: "Students Tested", value: data?.totalStudentsTested ?? 0, icon: Users, color: "bg-purple-50 text-purple-600" },
-    { label: "Tests with Results", value: data?.testAverages.filter(t => t.count > 0).length ?? 0, icon: BarChart2, color: "bg-amber-50 text-amber-600" },
+    { label: "Tests with Results", value: data?.testAverages?.filter(t => t.count > 0).length ?? 0, icon: BarChart2, color: "bg-amber-50 text-amber-600" },
   ];
 
   const recentTests = (data?.testAverages ?? []).slice(0, 6);

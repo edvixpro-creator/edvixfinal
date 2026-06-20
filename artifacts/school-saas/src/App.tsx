@@ -115,6 +115,7 @@ import TeacherAttendancePage from "@/pages/teacher/attendance";
 import TeacherGradesPage from "@/pages/teacher/grades";
 import TeacherTimetablePage from "@/pages/teacher/timetable";
 import TeacherMontessoriPage from "@/pages/teacher/montessori";
+import TeacherPerformanceMarksPage from "@/pages/teacher/performance-marks";
 import ParentChildrenPage from "@/pages/parent/children";
 import ParentChildDetailPage from "@/pages/parent/child-detail";
 import ParentFeesPage from "@/pages/parent/fees";
@@ -721,6 +722,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/teacher/grades" component={() => <Layout><TeacherGradesPage /></Layout>} />
             <Route path="/teacher/timetable" component={() => <Layout><TeacherTimetablePage /></Layout>} />
             <Route path="/teacher/montessori" component={() => <Layout><TeacherMontessoriPage /></Layout>} />
+            <Route path="/teacher/performance-marks" component={() => <Layout><TeacherPerformanceMarksPage /></Layout>} />
 
             {/* Student routes */}
             <Route path="/report-card" component={() => <Layout><ReportCardsPage /></Layout>} />

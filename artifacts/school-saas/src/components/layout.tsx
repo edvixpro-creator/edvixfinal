@@ -773,6 +773,7 @@ function AppSidebar({ me, location }: { me: any; location: string }) {
       { title: "Mark Attendance", url: "/teacher/attendance", icon: CheckSquare, moduleKey: "attendance" },
       { title: "Grade Entry", url: "/teacher/grades", icon: GraduationCap, moduleKey: "grades" },
       { title: "Montessori Assessment", url: "/teacher/montessori", icon: Star, moduleKey: "grades" },
+      { title: "Performance Marks", url: "/teacher/performance-marks", icon: BarChart2, moduleKey: "grades" },
       { title: "Curriculum", url: "/curriculum", icon: BookOpen, moduleKey: "curriculum" },
       { title: "My Timetable", url: "/teacher/timetable", icon: Calendar, moduleKey: "timetable" },
       { title: "Messages", url: "/messages", icon: MessageSquare, moduleKey: "messages" },
