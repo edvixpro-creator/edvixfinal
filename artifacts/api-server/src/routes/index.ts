@@ -52,6 +52,7 @@ router.use(portalsRouter);
 router.use(curriculumRouter);
 router.use(ptmRouter);
 router.use(performanceRouter);
+router.use(calendarRouter);
 router.use(academicsRouter);
 router.use(schoolRouter);
 router.use(peopleRouter);
@@ -66,7 +67,6 @@ router.use(userManagementRouter);
 router.use(assistantRouter);
 router.use(frontDeskRouter);
 router.use(staffAssessmentRouter);
-router.use(calendarRouter);
 router.use(sessionsRouter);
 router.use(montessoriRouter);
 

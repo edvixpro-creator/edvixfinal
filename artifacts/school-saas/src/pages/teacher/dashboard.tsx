@@ -7,18 +7,21 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ClipboardCheck, BookOpen, Calendar, CalendarDays, Layers,
-  MessageSquare, Megaphone, Users, ChevronRight, Award,
+  MessageSquare, Megaphone, Users, ChevronRight, ChevronLeft, Award,
   Banknote, WalletCards, UserSearch, FileText,
   BarChart2, FlaskConical, PenLine, MapPin, GraduationCap,
-  X, Printer,
+  X, Printer, CalendarClock, Clock,
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useModuleVisibility } from "@/contexts/module-visibility-context";
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { motion } from "framer-motion";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
+
+const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 
 /* ── Payslip types ─────────────────────────────────────────────────────────── */
 type PayslipRecord = {
@@ -304,6 +307,242 @@ function PayslipModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+// ── Activity Calendar Widget ──────────────────────────────────────────────────
+
+const CAL_CATS: Record<string, { color: string; bg: string; label: string }> = {
+  academic:    { color: "#3b82f6", bg: "#eff6ff",  label: "Academic" },
+  examination: { color: "#f43f5e", bg: "#fff1f2",  label: "Exam" },
+  holiday:     { color: "#10b981", bg: "#ecfdf5",  label: "Holiday" },
+  meeting:     { color: "#f59e0b", bg: "#fffbeb",  label: "Meeting" },
+  sports:      { color: "#f97316", bg: "#fff7ed",  label: "Sports" },
+  workshop:    { color: "#a855f7", bg: "#faf5ff",  label: "Workshop" },
+  ptm:         { color: "#14b8a6", bg: "#f0fdfa",  label: "PTM" },
+  assembly:    { color: "#6366f1", bg: "#eef2ff",  label: "Assembly" },
+  general:     { color: "#6b7280", bg: "#f9fafb",  label: "General" },
+};
+function getCatColor(cat: string) { return (CAL_CATS[cat] ?? CAL_CATS.general).color; }
+function getCatBg(cat: string)    { return (CAL_CATS[cat] ?? CAL_CATS.general).bg; }
+function getCatLabel(cat: string) { return (CAL_CATS[cat] ?? CAL_CATS.general).label; }
+
+function toCalDateStr(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+interface CalEvt {
+  id: string; title: string; category: string;
+  startDate: string; endDate: string; startTime: string | null;
+  allDay: boolean; location: string | null; color: string | null;
+}
+
+const MONTH_NAMES_CAL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAY_LABELS_CAL  = ["Su","Mo","Tu","We","Th","Fr","Sa"];
+
+function ActivityCalendarWidget({ onNavigate }: { onNavigate: () => void }) {
+  const today    = new Date();
+  const todayStr = toCalDateStr(today);
+
+  const [viewDate, setViewDate]         = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [events, setEvents]             = useState<CalEvt[]>([]);
+  const [loading, setLoading]           = useState(true);
+  const [selectedDate, setSelectedDate] = useState<string | null>(todayStr);
+
+  useEffect(() => {
+    const start = toCalDateStr(new Date(viewDate.getFullYear(), viewDate.getMonth(), 1));
+    const end   = toCalDateStr(new Date(viewDate.getFullYear(), viewDate.getMonth() + 2, 0));
+    setLoading(true);
+    fetch(`${BASE}/api/calendar/events?startDate=${start}&endDate=${end}`, { credentials: "include" })
+      .then(r => r.ok ? r.json() : [])
+      .then(setEvents).catch(() => setEvents([])).finally(() => setLoading(false));
+  }, [viewDate]);
+
+  const year  = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const firstDay    = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  function getEventsForDate(dateStr: string) {
+    return events.filter(e => e.startDate <= dateStr && e.endDate >= dateStr);
+  }
+
+  const selectedDateEvents = selectedDate ? getEventsForDate(selectedDate) : [];
+  const upcomingEvents = events
+    .filter(e => e.startDate >= todayStr)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    .slice(0, 8);
+
+  function formatEventDate(e: CalEvt) {
+    const tomorrowStr = toCalDateStr(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+    if (e.startDate === todayStr)    return e.startTime ? `Today · ${e.startTime}` : "Today";
+    if (e.startDate === tomorrowStr) return e.startTime ? `Tomorrow · ${e.startTime}` : "Tomorrow";
+    const d = new Date(e.startDate + "T12:00:00");
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + (e.startTime ? ` · ${e.startTime}` : "");
+  }
+
+  const todayHasEvents = getEventsForDate(todayStr).length > 0;
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6, delay: 0.4, type: "spring" }}>
+      <div className="bg-white rounded-2xl border shadow-sm overflow-hidden">
+        {/* Header */}
+        <div className="p-4 border-b flex items-center justify-between bg-gray-50/60">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-[#7c3aed]/10">
+              <CalendarClock size={16} className="text-[#7c3aed]" />
+            </div>
+            <h3 className="font-semibold text-sm text-slate-800">Activity Calendar</h3>
+            {todayHasEvents && (
+              <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full">
+                {getEventsForDate(todayStr).length} today
+              </span>
+            )}
+          </div>
+          <button onClick={onNavigate}
+            className="text-xs text-violet-600 hover:underline flex items-center gap-0.5 font-medium">
+            Full Calendar <ChevronRight size={12} />
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x">
+          {/* ── Mini calendar ── */}
+          <div className="p-4 sm:w-56 flex-shrink-0">
+            <div className="flex items-center justify-between mb-3">
+              <button onClick={() => setViewDate(d => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
+                className="p-1 rounded-lg hover:bg-gray-100 transition-colors">
+                <ChevronLeft size={13} className="text-gray-500" />
+              </button>
+              <span className="text-[11px] font-bold text-gray-700">
+                {MONTH_NAMES_CAL[month].slice(0, 3)} {year}
+              </span>
+              <button onClick={() => setViewDate(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
+                className="p-1 rounded-lg hover:bg-gray-100 transition-colors">
+                <ChevronRight size={13} className="text-gray-500" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 mb-0.5">
+              {DAY_LABELS_CAL.map(d => (
+                <div key={d} className="text-center text-[9px] font-bold text-gray-400 py-0.5">{d}</div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-px">
+              {cells.map((day, idx) => {
+                if (!day) return <div key={idx} className="h-7" />;
+                const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                const dayEvents = getEventsForDate(dateStr);
+                const isToday    = dateStr === todayStr;
+                const isSelected = dateStr === selectedDate;
+                return (
+                  <button key={idx} onClick={() => setSelectedDate(dateStr === selectedDate ? null : dateStr)}
+                    className={`relative flex flex-col items-center rounded-md transition-all h-7 ${
+                      isSelected ? "bg-[#7c3aed] text-white" :
+                      isToday    ? "bg-violet-50 text-violet-700 ring-1 ring-violet-300 font-bold" :
+                                   "hover:bg-gray-50 text-gray-700"
+                    }`}>
+                    <span className="text-[10px] font-medium mt-0.5 leading-none">{day}</span>
+                    {dayEvents.length > 0 && (
+                      <div className="flex gap-px mt-px">
+                        {dayEvents.slice(0, 3).map((e, i) => (
+                          <div key={i} className="w-[3px] h-[3px] rounded-full"
+                            style={{ background: isSelected ? "rgba(255,255,255,0.75)" : (e.color || getCatColor(e.category)) }} />
+                        ))}
+                        {dayEvents.length > 3 && <div className="w-[3px] h-[3px] rounded-full bg-gray-300" />}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-x-2 gap-y-1">
+              {Object.entries(CAL_CATS).slice(0, 6).map(([id, meta]) => (
+                <div key={id} className="flex items-center gap-1">
+                  <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
+                  <span className="text-[9px] text-gray-400 truncate">{meta.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Events list ── */}
+          <div className="flex-1 p-4 overflow-y-auto" style={{ maxHeight: 320 }}>
+            {selectedDate && selectedDateEvents.length > 0 ? (
+              <>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+                  {selectedDate === todayStr ? "Today's Events" :
+                   new Date(selectedDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+                </p>
+                <div className="space-y-2">
+                  {selectedDateEvents.map(e => (
+                    <div key={e.id}
+                      className="flex items-start gap-2.5 p-2.5 rounded-xl border hover:shadow-sm transition-all"
+                      style={{ borderLeftColor: e.color || getCatColor(e.category), borderLeftWidth: 3 }}>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-gray-800 truncate">{e.title}</p>
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                          {e.startTime && <span className="text-[10px] text-gray-400 flex items-center gap-1"><Clock size={9} />{e.startTime}{e.endTime ? ` – ${e.endTime}` : ""}</span>}
+                          {e.location  && <span className="text-[10px] text-gray-400 flex items-center gap-1"><MapPin size={9} />{e.location}</span>}
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                        style={{ background: getCatBg(e.category), color: getCatColor(e.category) }}>
+                        {getCatLabel(e.category)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : loading ? (
+              <div className="space-y-2">
+                {[...Array(3)].map((_, i) => <div key={i} className="h-12 rounded-xl bg-gray-100 animate-pulse" />)}
+              </div>
+            ) : upcomingEvents.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full py-8 text-center">
+                <CalendarClock size={30} className="text-gray-200 mb-2" />
+                <p className="text-sm text-gray-400 font-medium">No upcoming events</p>
+                <p className="text-xs text-gray-300 mt-0.5">Events added by admin appear here</p>
+                <button onClick={onNavigate} className="mt-3 text-xs text-violet-500 hover:underline font-medium">Open Calendar →</button>
+              </div>
+            ) : (
+              <>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Upcoming Events</p>
+                <div className="space-y-1.5">
+                  {upcomingEvents.map((e) => {
+                    const isToday2 = e.startDate === todayStr;
+                    return (
+                      <motion.div key={e.id}
+                        initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.25 }}
+                        onClick={() => setSelectedDate(e.startDate)}
+                        className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer hover:shadow-sm transition-all ${isToday2 ? "bg-violet-50/60" : ""}`}
+                        style={{ borderLeftColor: e.color || getCatColor(e.category), borderLeftWidth: 3 }}>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-gray-800 truncate">{e.title}</p>
+                          <span className="text-[10px] text-gray-400">{formatEventDate(e)}</span>
+                          {e.location && <span className="text-[10px] text-gray-400 ml-2 flex-shrink-0">{e.location}</span>}
+                        </div>
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                          style={{ background: getCatBg(e.category), color: getCatColor(e.category) }}>
+                          {getCatLabel(e.category)}
+                        </span>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 const WEEK_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Aug", "Sep", "Oct", "Nov", "Dec", "Jan"];
 
@@ -342,7 +581,7 @@ export default function TeacherDashboard() {
     { query: { queryKey: getListExamsQueryKey() } },
   );
   const { toast } = useToast();
-  const [classTab, setClassTab] = useState("All");
+  const [, setLocation] = useLocation();
   const [payslipOpen, setPayslipOpen] = useState(false);
   const [ptmCount, setPtmCount] = useState(0);
   type LeaveTypeInfo = { key: string; label: string; quota: number; used: number; remaining: number };
@@ -465,12 +704,6 @@ export default function TeacherDashboard() {
 
   const activityData = buildActivityData(todayCount);
 
-  // Distinct grade tabs from classes
-  const gradeTabs = ["All", ...Array.from(new Set((s.classes ?? []).map((c: any) => `G${c.gradeLevel}`)))];
-  const filteredClasses = classTab === "All"
-    ? (s.classes ?? [])
-    : (s.classes ?? []).filter((c: any) => `G${c.gradeLevel}` === classTab);
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
@@ -565,92 +798,8 @@ export default function TeacherDashboard() {
           </div>
         )}
 
-        {/* Your class */}
-        {isEnabled("teacher", "classes") && s.classes && s.classes.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-bold text-slate-800">Your class</h2>
-              <Link href="/teacher/classes">
-                <span className="text-xs text-violet-600 hover:underline font-medium cursor-pointer">View all →</span>
-              </Link>
-            </div>
-
-            {/* Tabs */}
-            <div className="flex items-center gap-2 mb-4 flex-wrap">
-              {gradeTabs.slice(0, 6).map((tab) => (
-                <button key={tab} onClick={() => setClassTab(tab)}
-                  className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-all ${
-                    classTab === tab
-                      ? "bg-violet-600 text-white shadow-sm"
-                      : "text-slate-400 hover:text-slate-600"
-                  }`}>
-                  {tab}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-3">
-              {filteredClasses.slice(0, 4).map((c: any) => {
-                const isClassTeacher = (c.roles ?? []).includes("class_teacher");
-                const isIncharge = (c.roles ?? []).includes("incharge");
-                const isSubjectTeacher = (c.roles ?? []).includes("subject_teacher");
-                const subjects: string[] = c.subjects ?? [];
-                return (
-                  <div key={c.id}
-                    className={`p-4 rounded-2xl border transition-all ${isClassTeacher ? "bg-violet-50 border-violet-100 hover:border-violet-200" : "bg-amber-50 border-amber-100 hover:border-amber-200"}`}>
-                    <div className="flex items-start gap-3">
-                      {/* Icon */}
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${isClassTeacher ? "bg-violet-100" : "bg-amber-100"}`}>
-                        <GraduationCap size={18} className={isClassTeacher ? "text-violet-600" : "text-amber-600"} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        {/* Top row: name + grade badge */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-bold text-sm text-slate-800">{c.name}</p>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isClassTeacher ? "bg-violet-100 text-violet-700" : "bg-amber-100 text-amber-700"}`}>
-                            G{c.gradeLevel}
-                          </span>
-                        </div>
-                        {/* Role badges */}
-                        <div className="flex flex-wrap gap-1.5 mt-1.5">
-                          {isClassTeacher && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-600 text-white">
-                              <Users size={9} /> Class Teacher
-                            </span>
-                          )}
-                          {isIncharge && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500 text-white">
-                              <Users size={9} /> Incharge
-                            </span>
-                          )}
-                          {isSubjectTeacher && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
-                              <BookOpen size={9} /> Subject Teacher
-                            </span>
-                          )}
-                        </div>
-                        {/* Subjects */}
-                        {subjects.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1.5">
-                            {subjects.map((sub) => (
-                              <span key={sub} className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 font-medium">
-                                {sub}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        {/* Stats row */}
-                        <div className="flex gap-3 mt-1.5 text-[11px] text-slate-400">
-                          <span className="flex items-center gap-1"><Users size={10} /> {c.studentCount ?? 0} students</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {/* Activity Calendar */}
+        <ActivityCalendarWidget onNavigate={() => setLocation("/calendar")} />
       </div>
 
       {/* ── RIGHT COLUMN (2/5) ─────────────────────────────── */}
