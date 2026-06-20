@@ -3615,7 +3615,8 @@ export const GetTeacherClassesResponseItem = zod.object({
   "totalFee": zod.number(),
   "budget": zod.number(),
   "roles": zod.array(zod.string()).optional(),
-  "subjects": zod.array(zod.string()).optional()
+  "subjects": zod.array(zod.string()).optional(),
+  "classSections": zod.array(zod.string()).optional()
 })
 export const GetTeacherClassesResponse = zod.array(GetTeacherClassesResponseItem)
 

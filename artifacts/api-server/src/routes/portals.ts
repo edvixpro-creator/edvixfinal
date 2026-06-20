@@ -23,6 +23,7 @@ import {
   salaryStructuresTable,
   schoolsTable,
   hrSettingsTable,
+  sectionsTable,
 } from "@workspace/db";
 import {
   GetTeacherSummaryResponse,
@@ -202,6 +203,20 @@ async function teacherClasses(ctx: AppCtx) {
   const allClasses = [...mergedBase, ...timetableClasses];
   const teacherName = await staffFullName(ctx.staffId!);
 
+  // Fetch all sections for these classes in one query
+  const allClassIds = allClasses.map((c) => c.id);
+  const allSectionsRows = allClassIds.length
+    ? await db.select({ classId: sectionsTable.classId, name: sectionsTable.name, displayOrder: sectionsTable.displayOrder })
+        .from(sectionsTable)
+        .where(and(eq(sectionsTable.schoolId, ctx.schoolId!), inArray(sectionsTable.classId, allClassIds)))
+        .orderBy(sectionsTable.displayOrder)
+    : [];
+  const classSectionsMap = new Map<string, string[]>();
+  for (const row of allSectionsRows) {
+    if (!classSectionsMap.has(row.classId)) classSectionsMap.set(row.classId, []);
+    classSectionsMap.get(row.classId)!.push(row.name);
+  }
+
   return Promise.all(
     allClasses.map(async (c) => {
       const students = await db
@@ -227,12 +242,16 @@ async function teacherClasses(ctx: AppCtx) {
       const subjectIdSet = classSubjectIds.get(c.id) ?? new Set<string>();
       const subjects = [...subjectIdSet].map((id) => subjectMap.get(id) ?? "").filter(Boolean);
 
+      // Sections assigned to this class
+      const classSections = classSectionsMap.get(c.id) ?? [];
+
       return {
         id: c.id,
         schoolId: c.schoolId,
         name: c.name,
         gradeLevel: c.gradeLevel,
         section: c.section,
+        classSections,
         classTeacherId: c.classTeacherId,
         classTeacherName: teacherName,
         inchargeId: c.inchargeId ?? null,

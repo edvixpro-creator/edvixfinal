@@ -1,6 +1,6 @@
 import { useGetTeacherClasses, getGetTeacherClassesQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, School, ClipboardCheck, ChevronRight, GraduationCap, Calendar, Hash } from "lucide-react";
+import { Users, School, ClipboardCheck, ChevronRight, GraduationCap, Calendar } from "lucide-react";
 import { EmptyState, ModuleDisabledPage } from "@/components/portal";
 import { useModuleVisibility } from "@/contexts/module-visibility-context";
 import { Link } from "wouter";
@@ -42,6 +42,7 @@ export default function TeacherClassesPage() {
             const pal = PALETTES[idx % PALETTES.length];
             const roles: string[] = (c as any).roles ?? [];
             const isClassTeacher = roles.includes("class_teacher");
+            const classSections: string[] = (c as any).classSections ?? [];
 
             return (
               <div key={c.id}
@@ -65,24 +66,34 @@ export default function TeacherClassesPage() {
                     )}
                   </div>
 
-                  {/* Class name */}
+                  {/* Class name + meta */}
                   <div>
                     <p className="font-black text-lg text-slate-800 leading-tight">{c.name}</p>
 
-                    {/* Grade + Section pills — always show grade, show section when available */}
-                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                      {c.gradeLevel && (
+                    {/* Grade pill */}
+                    {c.gradeLevel && (
+                      <div className="flex items-center gap-1 mt-1.5">
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                           <GraduationCap size={10} /> Grade {c.gradeLevel}
                         </span>
-                      )}
-                      {c.section && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                          style={{ background: pal.badge, color: pal.text }}>
-                          <Hash size={9} /> {c.section}
-                        </span>
-                      )}
-                    </div>
+                      </div>
+                    )}
+
+                    {/* Sections from sections sub-module */}
+                    {classSections.length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sections</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {classSections.map((sec) => (
+                            <span key={sec}
+                              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
+                              style={{ background: pal.badge, color: pal.text }}>
+                              {sec}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {c.classTeacherName && (
                       <p className="text-xs text-slate-400 mt-2 flex items-center gap-1">
